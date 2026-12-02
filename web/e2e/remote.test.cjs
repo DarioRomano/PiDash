@@ -1324,7 +1324,7 @@ test("RetroArch's favourite games are tiles, and the one played last comes first
 
 // --- Bluetooth from the app row ---------------------------------------------------------
 
-test("the Bluetooth tile connects and disconnects devices without a trip through the settings", async () => {
+test("the Bluetooth tile connects, disconnects, finds and pairs devices without a trip through the settings", async () => {
   const own = await startPiDash(APPS);
   try {
     const page = await openPage(own.base);
@@ -1350,7 +1350,8 @@ test("the Bluetooth tile connects and disconnects devices without a trip through
       items: [
         ["Living room speaker", "Not connected · OK connects"],
         ["Xbox Wireless Controller", "Connected · battery 80 % · OK disconnects"],
-        ["Pair a new device…", "Opens the settings, where devices are also forgotten."],
+        ["Look for new devices", "Controllers, headphones, speakers and keyboards. The search stops by itself after a minute."],
+        ["Bluetooth settings…", "To forget a device, and for everything else."],
       ],
     });
 
@@ -1381,11 +1382,40 @@ test("the Bluetooth tile connects and disconnects devices without a trip through
     await remote.press("select");
     assert.equal(await bar(page), null);
     assert.equal((await menu())?.title, "Bluetooth");
-    assert.deepEqual((await menu()).items.map((i) => i[0]), ["Living room speaker", "Xbox Wireless Controller", "Pair a new device…"]);
+    assert.deepEqual((await menu()).items.map((i) => i[0]), ["Living room speaker", "Xbox Wireless Controller", "Look for new devices", "Bluetooth settings…"]);
 
-    // Pairing is done in the settings, which open at the right category.
+    // Looking for new devices: what is found turns up in the list, and the
+    // highlight stays on the line it was on.
     await remote.press("down");
     await remote.press("down");
+    await remote.press("select");
+    await page.waitForFunction(() => [...document.querySelectorAll("#menu .menu-label")].some((e) => e.textContent === "Keyboard K380"));
+    assert.deepEqual((await menu()).items.map((i) => i[0]), ["Living room speaker", "Xbox Wireless Controller", "8BitDo Pro 2", "Keyboard K380", "Stop looking", "Bluetooth settings…"]);
+    assert.equal((await menu()).at, 4, "still on looking");
+    assert.equal((await menu()).items[2][1], "Found nearby · OK pairs");
+    // OK on one pairs it: it joins the devices the Pi knows.
+    await remote.press("up");
+    await remote.press("up");
+    await remote.press("select");
+    await page.waitForFunction(() => /8BitDo Pro 2 is paired/.test(document.getElementById("toast").textContent));
+    const known = async () => (await (await fetch(own.base + "/api/bluetooth")).json()).devices.filter((d) => d.paired).map((d) => d.name);
+    assert.deepEqual(await known(), ["8BitDo Pro 2", "Living room speaker", "Xbox Wireless Controller"].sort());
+    await page.waitForFunction(() => document.querySelectorAll("#menu .menu-item")[2]?.querySelector(".menu-hint")?.textContent.includes("OK"));
+    assert.equal((await menu()).items.find((i) => i[0] === "8BitDo Pro 2")[1].startsWith("Found nearby"), false, "it is no longer only nearby");
+    // Leaving the list ends the search it started.
+    await remote.press("back");
+    assert.equal(await menu(), null);
+    await page.waitForTimeout(300);
+    assert.equal((await (await fetch(own.base + "/api/bluetooth")).json()).searching, false, "the search ended with the list");
+
+    // Everything else is in the settings, which open at the right category.
+    await remote.press("up");
+    await focusBar(page, remote, "Bluetooth");
+    await remote.press("select");
+    await page.waitForFunction(() => document.getElementById("menu").classList.contains("open"));
+    const lines = (await menu()).items.length;
+    for (let i = 0; i < lines - 1; i++) await remote.press("down");
+    assert.equal((await menu()).items[(await menu()).at][0], "Bluetooth settings…");
     await remote.press("select");
     await page.waitForURL(/\/settings\?from=tv#sound$/);
     await page.waitForSelector("#groups .tv-focus");
@@ -2575,7 +2605,7 @@ test("after an update the TV says once what is new; a first start says nothing",
     await page.waitForFunction(() => document.getElementById("whatsnew").classList.contains("open"));
     const said = await page.evaluate(() => ({ title: document.querySelector("#whatsnew h2").textContent, lines: [...document.querySelectorAll("#whatsnew li")].map((l) => l.textContent) }));
     assert.equal(said.title, `New in ${version}`);
-    assert.ok(said.lines.length >= 2 && said.lines.some((l) => /another input/.test(l)) && said.lines.some((l) => /fade into one another/.test(l)), String(said.lines));
+    assert.ok(said.lines.length >= 2 && said.lines.some((l) => /2-step verification/.test(l)) && said.lines.some((l) => /pairs new devices/.test(l)), String(said.lines));
     // Any button closes it, and does nothing else.
     await remote.press("select");
     assert.equal(await open(), false);

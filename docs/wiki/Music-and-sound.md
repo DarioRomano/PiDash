@@ -122,8 +122,15 @@ Things to know:
 the devices the Pi knows, with whether each is connected and its battery.
 **OK** on one connects or disconnects it; the list stays open, so headphones
 can be swapped for a speaker in two presses. The tile itself names what is
-connected. **Pair a new device…** at the end opens the settings at the right
-place.
+connected.
+
+**New devices are paired there too.** Put the device into pairing mode
+(on most controllers, hold the pairing button until the light flashes
+quickly) and choose **Look for new devices**: what the Pi finds turns up in
+the list as "found nearby", and **OK** on one pairs it. The search ends by
+itself after a minute, or when the list is closed. **Bluetooth settings…**
+at the end opens the settings at the right place, for forgetting a device
+and everything else.
 
 **Settings → Sound and Bluetooth** manages the devices with the TV remote, so
 pairing a controller does not need a mouse and the desktop:

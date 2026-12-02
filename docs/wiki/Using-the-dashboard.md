@@ -32,7 +32,7 @@
 | See how PiDash is doing | Choose **Status** in the app row. See [Status page](Performance-and-status#status-page) |
 | Choose where the sound comes out, and how loud | **Settings** in the app row, then **Sound**. See [Sound](Music-and-sound#sound) |
 | Connect or disconnect headphones or a controller | ▲, then **Bluetooth** at the end of the bar; or the **Bluetooth** tile in the app row |
-| Pair a Bluetooth controller, headphones or a speaker | **Settings** in the app row, then **Bluetooth**. See [Bluetooth](Music-and-sound#bluetooth) |
+| Pair a Bluetooth controller, headphones or a speaker | The same list: **Look for new devices**, then **OK** on the one found. See [Bluetooth](Music-and-sound#bluetooth) |
 | Use a game controller | Plug it in or pair it. Switching it on also switches the TV on. See [Game controller](TV-and-remote#game-controller) |
 | Get back from an app | **Hold Back for 2 seconds** on the TV remote, hold **Esc** on a keyboard, or tap **Back to dashboard** on the phone remote |
 | Use the phone as mouse and keyboard | Switch it on once (see [Phone as mouse and keyboard](TV-and-remote#phone-as-mouse-and-keyboard)), then use the touchpad on the phone remote |

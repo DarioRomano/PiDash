@@ -674,7 +674,8 @@ html.pointer-active #toast { top: calc(var(--safe) + 92px); }
   box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6);
 }
 .menu-box h2 { font-size: 42px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 26px; }
-.menu-list { display: flex; flex-direction: column; gap: 12px; }
+/* A longer list (Bluetooth devices nearby) scrolls within the box. */
+.menu-list { display: flex; flex-direction: column; gap: 12px; max-height: 700px; overflow-y: auto; scrollbar-width: none; padding: 3px; }
 .menu-item { padding: 20px 26px; border-radius: 20px; border: 3px solid transparent; background: rgba(255, 255, 255, 0.05); }
 .menu-item.focused { border-color: var(--fg); background: rgba(255, 255, 255, 0.11); }
 .menu-label { font-size: 32px; font-weight: 600; }

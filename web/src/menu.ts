@@ -76,8 +76,10 @@ export class Menu {
   }
 
   private mark() {
-    const rows = this.root.querySelectorAll(".menu-item");
+    const rows = this.root.querySelectorAll<HTMLElement>(".menu-item");
     rows.forEach((r, i) => r.classList.toggle("focused", i === this.at));
+    // A longer list scrolls, and keeps the highlighted line in view.
+    rows[this.at]?.scrollIntoView({ block: "nearest" });
   }
 
   private pick(index: number) {
