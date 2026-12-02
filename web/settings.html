@@ -79,6 +79,14 @@
             <span>Password</span>
             <input id="s-pass" type="password" autocomplete="new-password" />
           </label>
+          <label class="field" id="s-otp-field" hidden>
+            <span>Code from the authenticator app</span>
+            <input id="s-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" />
+          </label>
+          <p id="s-trusted" class="hint" hidden>
+            The NAS knows PiDash as a trusted device, so it asks for no codes. In DSM it is listed under Personal,
+            Security, where it can be removed.
+          </p>
           <label class="check"><input id="s-tls" type="checkbox" /><span>Accept a self-signed certificate (https only)</span></label>
           <label class="field">
             <span>Picture quality</span>
@@ -90,8 +98,8 @@
           <button id="s-test" type="button" class="secondary wide">Test connection</button>
           <p id="s-result" class="result"></p>
           <p class="hint">
-            Use a NAS account without 2-step verification. A separate account that only sees the photos meant for the
-            TV is safest.
+            A separate NAS account that only sees the photos meant for the TV is safest. If it uses 2-step verification,
+            the NAS asks once for a code from the authenticator app; PiDash is then one of its trusted devices.
           </p>
         </div>
         <div id="p-immich" hidden>

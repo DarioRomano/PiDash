@@ -734,7 +734,7 @@ func videoLibrary(cfg config.Config, mock bool, self func() string) *videos.Libr
 	case config.VideoSourceSynology:
 		nas := cfg.Photos.Synology
 		lib.Source = videos.NewSynology(videos.SynologyOptions{
-			URL: nas.URL, Username: nas.Username, Password: nas.Password, InsecureTLS: nas.InsecureTLS,
+			URL: nas.URL, Username: nas.Username, Password: nas.Password, InsecureTLS: nas.InsecureTLS, DeviceID: nas.DeviceID,
 			Folders: v.Folders, Self: self, SecretPath: filepath.Join(lib.Dir, "secret"),
 		})
 	default:
@@ -820,7 +820,7 @@ func newPhotoService(cfg config.Photos, mock bool, log *slog.Logger) (*photos.Se
 	case config.PhotoSourceSynology:
 		src = photos.NewSynology(photos.SynologyOptions{
 			URL: cfg.Synology.URL, Username: cfg.Synology.Username, Password: cfg.Synology.Password,
-			InsecureTLS: cfg.Synology.InsecureTLS, Videos: cfg.Videos,
+			InsecureTLS: cfg.Synology.InsecureTLS, Videos: cfg.Videos, DeviceID: cfg.Synology.DeviceID,
 		})
 	case config.PhotoSourceFolder:
 		local := photos.NewLocalDir(cfg.Folder.Path)

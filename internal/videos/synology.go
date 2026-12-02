@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/DarioRomano/PiDash/internal/photos"
 )
 
 // Synology is the shared folders of a Synology NAS, read through File
@@ -29,6 +31,7 @@ import (
 type Synology struct {
 	base       string
 	user, pass string
+	device     string
 	// roots are the shared folders to offer ("/video"); empty offers every
 	// shared folder the account may read.
 	roots []string
@@ -50,6 +53,9 @@ type SynologyOptions struct {
 	// URL is the address of DSM, e.g. "http://192.168.1.20:5000".
 	URL, Username, Password string
 	InsecureTLS             bool
+	// DeviceID is the token by which the NAS knows PiDash as a trusted
+	// device, for an account with 2-step verification (see photos).
+	DeviceID string
 	// Folders are the shared folders to offer; empty offers them all.
 	Folders []string
 	// Self says where PiDash listens on the Pi itself: "http://127.0.0.1:8080".
@@ -66,7 +72,7 @@ func NewSynology(o SynologyOptions) *Synology {
 	}
 	tr.ResponseHeaderTimeout = 30 * time.Second
 	s := &Synology{
-		base: strings.TrimRight(o.URL, "/"), user: o.Username, pass: o.Password, self: o.Self,
+		base: strings.TrimRight(o.URL, "/"), user: o.Username, pass: o.Password, self: o.Self, device: strings.TrimSpace(o.DeviceID),
 		hc:     &http.Client{Timeout: 30 * time.Second, Transport: tr},
 		stream: &http.Client{Transport: tr},
 	}
@@ -137,29 +143,39 @@ func (e synoError) Error() string {
 func (s *Synology) endpoint() string { return s.base + "/webapi/entry.cgi" }
 
 func (s *Synology) login(ctx context.Context) (string, error) {
-	form := url.Values{
-		"api": {"SYNO.API.Auth"}, "version": {"6"}, "method": {"login"}, "session": {"FileStation"},
-		"account": {s.user}, "passwd": {s.pass}, "format": {"sid"},
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint(), strings.NewReader(form.Encode()))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := s.hc.Do(req)
-	if err != nil {
-		var ue *url.Error
-		if errors.As(err, &ue) {
-			err = ue.Err
-		}
-		return "", fmt.Errorf("cannot reach the NAS at %s: %w", s.base, err)
-	}
-	defer resp.Body.Close()
 	var reply synoReply
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&reply); err != nil {
-		return "", fmt.Errorf("%s does not look like a Synology NAS", s.base)
+	for _, version := range photos.SynologyLoginVersions("", s.device) {
+		// The same sign-in as for the photos, with the trusted device's token
+		// where 2-step verification asks for one.
+		form := photos.SynologyLogin(version, s.user, s.pass, "", s.device)
+		form.Set("session", "FileStation")
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint(), strings.NewReader(form.Encode()))
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := s.hc.Do(req)
+		if err != nil {
+			var ue *url.Error
+			if errors.As(err, &ue) {
+				err = ue.Err
+			}
+			return "", fmt.Errorf("cannot reach the NAS at %s: %w", s.base, err)
+		}
+		reply = synoReply{}
+		err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&reply)
+		resp.Body.Close()
+		if err != nil {
+			return "", fmt.Errorf("%s does not look like a Synology NAS", s.base)
+		}
+		if reply.Success || reply.Error.Code != 104 {
+			break
+		}
 	}
 	if !reply.Success {
+		if c := reply.Error.Code; c == 403 || c == 406 {
+			return "", photos.ErrTwoStep
+		}
 		return "", synoError(reply.Error.Code)
 	}
 	var data struct {

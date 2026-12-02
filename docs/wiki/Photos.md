@@ -20,9 +20,8 @@ PiDash can show a slideshow behind the clock, taken from folders and albums you
 choose in Synology Photos.
 
 1. **On the NAS**, decide which account PiDash signs in with. A separate user
-   that can only see the photos you want on the TV is the safest choice. The
-   account must not use 2-step verification, because PiDash cannot answer the
-   code prompt.
+   that can only see the photos you want on the TV is the safest choice. An
+   account with 2-step verification works too: see below.
 2. **On the Pi**, add this to `~/.config/pidash/config.toml`:
 
    ```toml
@@ -59,6 +58,23 @@ instead of the full files.
 - Like the phone remote, the folder picker is open to every device on your home
   network. Anyone on it can see the folder names and the chosen photos. Using a
   NAS account limited to the photos meant for the TV keeps that harmless.
+
+
+### An account with 2-step verification
+
+The NAS asks for a code from the authenticator app once. On the settings
+page, under **Background photos**, enter the NAS's address, the user name
+and the password and press **Test connection**: a field for the code
+appears. Type the code the app shows now (each lasts 30 seconds) and press
+**Test connection** again. The NAS then knows PiDash as a *trusted device*
+and asks for no more codes, for the photos and for the videos. In DSM the
+device is listed under **Personal, Security** as "PiDash (the Pi's name)",
+where it can be removed; PiDash then asks for a code again, the same way.
+
+What the NAS hands out for this is a token, which PiDash keeps beside the
+password, for that NAS and that user only, and never shows. In
+`config.toml` it is `device_id` under `[photos.synology]`, for setups
+without the settings page.
 
 ## Photos from Immich
 

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"sort"
 	"strconv"
@@ -31,6 +32,8 @@ type Synology struct {
 	user, pass string
 	videos     bool
 	hc         *http.Client
+	// device and otp: see SynologyOptions. A code is used once.
+	device, otp string
 
 	mu       sync.Mutex
 	sid      string
@@ -54,6 +57,11 @@ type SynologyOptions struct {
 	InsecureTLS bool
 	// Videos lists video clips along with the photos.
 	Videos bool
+	// For an account with 2-step verification: DeviceID is the token by
+	// which the NAS knows PiDash as a trusted device, so that no code is
+	// asked for; OTP is a code from the authenticator app, for the one
+	// sign-in that makes PiDash trusted.
+	DeviceID, OTP string
 }
 
 // NewSynology returns a Synology Photos source.
@@ -67,6 +75,8 @@ func NewSynology(o SynologyOptions) *Synology {
 		base:   strings.TrimRight(o.URL, "/"),
 		user:   o.Username,
 		pass:   o.Password,
+		device: strings.TrimSpace(o.DeviceID),
+		otp:    strings.Join(strings.Fields(o.OTP), ""),
 		hc:     &http.Client{Timeout: 90 * time.Second, Transport: tr},
 		roots:  map[string]int{},
 	}
@@ -114,6 +124,10 @@ func (e *synoError) Error() string {
 	return fmt.Sprintf("the NAS returned error %d for %s", e.Code, e.API)
 }
 
+// ErrTwoStep is a sign-in the NAS answered by asking for a code of 2-step
+// verification: PiDash is not, or no longer, a trusted device.
+var ErrTwoStep = errors.New("NAS login failed: the account uses 2-step verification. Under Settings, Background photos, type the current code from the authenticator app and press Test connection once; PiDash is then a trusted device and needs no further codes")
+
 func loginError(code int) error {
 	switch code {
 	case 400:
@@ -122,8 +136,10 @@ func loginError(code int) error {
 		return errors.New("NAS login failed: the account is disabled")
 	case 402:
 		return errors.New("NAS login failed: the account has no permission to sign in")
-	case 403, 404, 406:
-		return errors.New("NAS login failed: the account uses 2-step verification, which PiDash cannot answer; use a separate NAS account without it")
+	case 403, 406:
+		return ErrTwoStep
+	case 404:
+		return errors.New("NAS login failed: the code of 2-step verification was not accepted. A code lasts 30 seconds: type the one the app shows now")
 	case 407:
 		return errors.New("NAS login failed: this device was blocked after too many failed attempts")
 	}
@@ -140,33 +156,97 @@ type envelope struct {
 
 func (s *Synology) endpoint() string { return s.base + "/webapi/entry.cgi" }
 
-func (s *Synology) login(ctx context.Context) (string, error) {
+// DeviceName is what PiDash is called in the NAS's list of trusted devices
+// (DSM: Personal, Security, Trusted devices), where it can be removed.
+func DeviceName() string {
+	if host, err := os.Hostname(); err == nil && host != "" {
+		return "PiDash (" + host + ")"
+	}
+	return "PiDash"
+}
+
+// SynologyLogin is the form that signs in to DSM: with the code of 2-step
+// verification, or the token of a trusted device, where there is one. Such
+// a sign-in asks for version 7 of the interface, whose answer carries the
+// token as device_id (version 6 calls it did, and some DSM 7 releases leave
+// it out there); version 6 is for DSM 6, which has no 7.
+func SynologyLogin(version, user, pass, otp, device string) url.Values {
 	form := url.Values{
-		"api": {"SYNO.API.Auth"}, "version": {"6"}, "method": {"login"},
-		"account": {s.user}, "passwd": {s.pass}, "format": {"sid"},
+		"api": {"SYNO.API.Auth"}, "version": {version}, "method": {"login"},
+		"account": {user}, "passwd": {pass}, "format": {"sid"},
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint(), strings.NewReader(form.Encode()))
-	if err != nil {
-		return "", err
+	if otp != "" || device != "" {
+		form.Set("enable_device_token", "yes")
+		form.Set("device_name", DeviceName())
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := s.hc.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("cannot reach the NAS at %s: %w", s.base, cleanNetErr(err))
+	if otp != "" {
+		form.Set("otp_code", otp)
 	}
-	defer resp.Body.Close()
+	if device != "" {
+		form.Set("device_id", device)
+	}
+	return form
+}
+
+// SynologyLoginVersions are the versions to try, newest first: a plain
+// account signs in as it always has.
+func SynologyLoginVersions(otp, device string) []string {
+	if otp != "" || device != "" {
+		return []string{"7", "6"}
+	}
+	return []string{"6"}
+}
+
+// DeviceID returns the token by which the NAS knows PiDash as a trusted
+// device: the one it was given, or the one the NAS handed out at the last
+// sign-in with a code.
+func (s *Synology) DeviceID() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.device
+}
+
+func (s *Synology) login(ctx context.Context) (string, error) {
 	var env envelope
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&env); err != nil {
-		return "", fmt.Errorf("%s does not look like a Synology NAS (unexpected login response, HTTP %d)", s.base, resp.StatusCode)
+	for _, version := range SynologyLoginVersions(s.otp, s.device) {
+		form := SynologyLogin(version, s.user, s.pass, s.otp, s.device)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.endpoint(), strings.NewReader(form.Encode()))
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := s.hc.Do(req)
+		if err != nil {
+			return "", fmt.Errorf("cannot reach the NAS at %s: %w", s.base, cleanNetErr(err))
+		}
+		env = envelope{}
+		err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&env)
+		resp.Body.Close()
+		if err != nil {
+			return "", fmt.Errorf("%s does not look like a Synology NAS (unexpected login response, HTTP %d)", s.base, resp.StatusCode)
+		}
+		// 104: this version is not known here (DSM 6): the next one is.
+		if env.Success || env.Error.Code != 104 {
+			break
+		}
 	}
+	// A code works once, whatever the answer.
+	s.otp = ""
 	if !env.Success {
 		return "", loginError(env.Error.Code)
 	}
 	var data struct {
-		SID string `json:"sid"`
+		SID      string `json:"sid"`
+		DID      string `json:"did"`
+		DeviceID string `json:"device_id"`
 	}
 	if err := json.Unmarshal(env.Data, &data); err != nil || data.SID == "" {
 		return "", errors.New("NAS login returned no session")
+	}
+	if data.DeviceID != "" {
+		s.device = data.DeviceID
+	} else if data.DID != "" {
+		s.device = data.DID
 	}
 	return data.SID, nil
 }

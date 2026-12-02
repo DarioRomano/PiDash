@@ -315,7 +315,8 @@ cache_mb = 2000
 
 # Synology Photos (DSM 7).
 # Tip: create a separate NAS user for PiDash that can only see the photos you
-# want on the TV. The account must not use 2-step verification.
+# want on the TV. With 2-step verification, the settings page asks once for a
+# code; the NAS's token for the trusted device is then kept as device_id.
 [photos.synology]
 # The address you use to open DSM in a browser.
 url = "http://YOUR-NAS:5000"

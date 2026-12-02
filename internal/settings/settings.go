@@ -53,6 +53,16 @@ type File struct {
 	Departures *Departures `json:"departures,omitempty"`
 	// TVInputs are the other devices on the TV that have a tile.
 	TVInputs *[]config.TVInput `json:"tvInputs,omitempty"`
+	// NASTrust is the token by which a NAS with 2-step verification knows
+	// PiDash as a trusted device; it holds for that NAS and user only.
+	NASTrust *NASTrust `json:"nasTrust,omitempty"`
+}
+
+// NASTrust: see File. Like a password, the token is never shown on the page.
+type NASTrust struct {
+	URL      string `json:"url"`
+	Username string `json:"username"`
+	DeviceID string `json:"deviceId"`
 }
 
 // Videos is where the films and home videos are: "folder" (folders on the
@@ -674,6 +684,11 @@ func applyPage(base config.Config, f File, installed []desktop.Entry) (config.Co
 		}
 	}
 
+	// The NAS's trust is for the NAS and user it was given for.
+	if t := f.NASTrust; t != nil && sameAddress(t.URL, cfg.Photos.Synology.URL) && t.Username == cfg.Photos.Synology.Username {
+		cfg.Photos.Synology.DeviceID = t.DeviceID
+	}
+
 	if c := f.Calendar; c != nil {
 		cfg.Calendar.URLs = nil
 		for _, l := range c.Links {
@@ -1058,6 +1073,8 @@ type SynologyView struct {
 	PasswordSet bool   `json:"passwordSet"`
 	InsecureTLS bool   `json:"insecureTls"`
 	Quality     string `json:"quality"`
+	// Trusted: the NAS knows PiDash as a trusted device (2-step verification).
+	Trusted bool `json:"trusted,omitempty"`
 }
 
 // View returns the current settings for the page.
@@ -1085,7 +1102,7 @@ func (s *Store) View() View {
 			Source: cfg.Photos.Source, IntervalSeconds: int(cfg.Photos.Interval.Duration / time.Second),
 			Motion: cfg.Photos.Motion, PairPortraits: cfg.Photos.PairPortraits, OnThisDay: cfg.Photos.OnThisDay, Videos: cfg.Photos.Videos, Map: cfg.Photos.Map, SkipOdd: cfg.Photos.SkipOdd, Art: cfg.Photos.Art,
 			Synology: SynologyView{URL: cfg.Photos.Synology.URL, Username: cfg.Photos.Synology.Username,
-				PasswordSet: cfg.Photos.Synology.Password != "", InsecureTLS: cfg.Photos.Synology.InsecureTLS,
+				PasswordSet: cfg.Photos.Synology.Password != "", InsecureTLS: cfg.Photos.Synology.InsecureTLS, Trusted: cfg.Photos.Synology.DeviceID != "",
 				Quality: cfg.Photos.Synology.Quality},
 			Immich: ImmichView{URL: cfg.Photos.Immich.URL, KeySet: cfg.Photos.Immich.APIKey != "", InsecureTLS: cfg.Photos.Immich.InsecureTLS, Quality: cfg.Photos.Immich.Quality},
 			Share: ShareView{Host: cfg.Photos.Share.Host, Name: cfg.Photos.Share.Name, Folder: cfg.Photos.Share.Folder,
@@ -1352,6 +1369,28 @@ func (s *Store) SynologyPassword(address, username string) string {
 		return ""
 	}
 	return cfg.Photos.Synology.Password
+}
+
+// SynologyDevice returns the token by which the NAS at address knows PiDash
+// as a trusted device, if it was given for that NAS and user.
+func (s *Store) SynologyDevice(address, username string) string {
+	s.mu.Lock()
+	t := s.file.NASTrust
+	s.mu.Unlock()
+	if t == nil || !sameAddress(address, t.URL) || username != t.Username {
+		return ""
+	}
+	return t.DeviceID
+}
+
+// TrustNAS keeps the token by which a NAS with 2-step verification knows
+// PiDash as a trusted device, for that NAS and user: it applies when they
+// are the ones the photos come from, now or once saved.
+func (s *Store) TrustNAS(address, username, deviceID string) error {
+	return s.change(func(f *File) error {
+		f.NASTrust = &NASTrust{URL: strings.TrimSpace(address), Username: username, DeviceID: deviceID}
+		return nil
+	})
 }
 
 // ImmichKey and SharePassword return the stored secrets of the other photo

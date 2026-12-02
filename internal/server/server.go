@@ -971,13 +971,22 @@ func (s *Server) handleTestSynology(w http.ResponseWriter, r *http.Request) {
 	if !s.pin.allow(w, r) {
 		return
 	}
-	var req settings.Synology
+	var req struct {
+		settings.Synology
+		// OTP is a code of 2-step verification, for the one sign-in that
+		// makes PiDash a trusted device of the NAS.
+		OTP string `json:"otp"`
+	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	if req.Password == "" && s.settings != nil {
-		req.Password = s.settings.SynologyPassword(req.URL, req.Username) // "unchanged", for the same NAS and user only
+	device := ""
+	if s.settings != nil {
+		if req.Password == "" {
+			req.Password = s.settings.SynologyPassword(req.URL, req.Username) // "unchanged", for the same NAS and user only
+		}
+		device = s.settings.SynologyDevice(req.URL, req.Username)
 	}
 	if strings.TrimSpace(req.URL) == "" || req.Username == "" || req.Password == "" {
 		http.Error(w, "Enter the address, user name and password first.", http.StatusUnprocessableEntity)
@@ -985,17 +994,32 @@ func (s *Server) handleTestSynology(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	nas := photos.NewSynology(photos.SynologyOptions{URL: strings.TrimSpace(req.URL), Username: req.Username, Password: req.Password, InsecureTLS: req.InsecureTLS})
+	nas := photos.NewSynology(photos.SynologyOptions{URL: strings.TrimSpace(req.URL), Username: req.Username, Password: req.Password, InsecureTLS: req.InsecureTLS,
+		DeviceID: device, OTP: req.OTP})
 	libs, err := nas.Folders(ctx, "")
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		code := http.StatusBadGateway
+		if errors.Is(err, photos.ErrTwoStep) {
+			code = http.StatusPreconditionFailed // the page then asks for a code
+		}
+		http.Error(w, err.Error(), code)
 		return
+	}
+	// Signed in with a code: the NAS now knows PiDash as a trusted device,
+	// and the token that says so is kept for this NAS and user.
+	trusted := nas.DeviceID() != ""
+	if got := nas.DeviceID(); got != "" && got != device && s.settings != nil {
+		if err := s.settings.TrustNAS(strings.TrimSpace(req.URL), req.Username, got); err != nil {
+			http.Error(w, "signed in, but the NAS's trust could not be kept: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		s.log.Info("the NAS now knows PiDash as a trusted device (2-step verification)", "nas", strings.TrimSpace(req.URL))
 	}
 	names := make([]string, 0, len(libs))
 	for _, l := range libs {
 		names = append(names, l.Name)
 	}
-	writeJSON(w, map[string]any{"ok": true, "libraries": names})
+	writeJSON(w, map[string]any{"ok": true, "libraries": names, "trusted": trusted})
 }
 
 // handleUpdate reports the installed and the newest version; as a POST it

@@ -68,7 +68,7 @@ interface Info {
     map: boolean;
     skipOdd?: boolean;
     art?: boolean;
-    synology: { url: string; username: string; passwordSet: boolean; insecureTls: boolean; quality: string };
+    synology: { url: string; username: string; passwordSet: boolean; insecureTls: boolean; quality: string; trusted?: boolean };
     immich?: { url: string; keySet: boolean; insecureTls: boolean; quality: string };
     share?: { host: string; name: string; folder: string; username: string; passwordSet: boolean };
     folderPath: string;
@@ -301,6 +301,7 @@ function fill(i: Info) {
   pass.value = "";
   pass.placeholder = i.photos.synology.passwordSet ? "Saved. Leave empty to keep it" : "";
   $<HTMLInputElement>("s-tls").checked = i.photos.synology.insecureTls;
+  $("s-trusted").hidden = !i.photos.synology.trusted;
   $<HTMLSelectElement>("s-quality").value = i.photos.synology.quality || "original";
   $<HTMLInputElement>("i-url").value = i.photos.immich?.url ?? "";
   const key = $<HTMLInputElement>("i-key");
@@ -1189,10 +1190,27 @@ $("s-test").addEventListener("click", async () => {
   const out = $("s-result");
   setResult(out, "Connecting to the NAS…");
   try {
-    const res = await send("POST", "/api/settings/test-synology", readForm().photos.synology);
+    // A code of 2-step verification goes along once, when the NAS asked for one.
+    const otp = val("s-otp").replace(/\s/g, "");
+    const res = await send("POST", "/api/settings/test-synology", { ...readForm().photos.synology, otp });
+    if (res.status === 412) {
+      $("s-otp-field").hidden = false;
+      $<HTMLInputElement>("s-otp").focus();
+      return setResult(out, (await res.text()).trim(), "error");
+    }
     if (!res.ok) return setResult(out, (await res.text()).trim(), "error");
-    const libs: string[] = (await res.json()).libraries;
-    setResult(out, t("Connected. Found: {list}", { list: libs.map((l) => t(l)).join(", ") }), "ok");
+    const answer: { libraries: string[]; trusted?: boolean } = await res.json();
+    const found = t("Connected. Found: {list}", { list: answer.libraries.map((l) => t(l)).join(", ") });
+    if (!otp || !answer.trusted) return setResult(out, found, "ok");
+    // Signed in with the code: from now on the NAS asks for none. The photos
+    // use that once the settings are applied: at once, if nothing else waits.
+    $<HTMLInputElement>("s-otp").value = "";
+    $("s-otp-field").hidden = true;
+    $("s-trusted").hidden = false;
+    if (!saveBtn.disabled) return setResult(out, found + " " + t("The NAS now trusts PiDash and asks for no more codes. Save to use it."), "ok");
+    setResult(out, found + " " + t("The NAS now trusts PiDash and asks for no more codes."), "ok");
+    saveBtn.disabled = false;
+    saveBtn.click();
   } catch {
     setResult(out, "The Pi did not answer.", "error");
   }

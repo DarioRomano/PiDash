@@ -562,6 +562,10 @@ type SynologyPhotos struct {
 	// Quality is "original" (render from the full file, sharpest) or
 	// "preview" (use the NAS's ready-made 1280-pixel preview, fastest).
 	Quality string `toml:"quality"`
+	// DeviceID is, for an account with 2-step verification, the token by
+	// which the NAS knows PiDash as a trusted device, so that it asks for no
+	// code. The settings page gets it by signing in once with a code.
+	DeviceID string `toml:"device_id"`
 }
 
 // ImmichPhotos is the connection to an Immich server.

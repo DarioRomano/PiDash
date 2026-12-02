@@ -185,3 +185,78 @@ func TestWithAPINTheBackupNeedsThePIN(t *testing.T) {
 		t.Fatalf("with the PIN: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// A NAS account with 2-step verification: "Test connection" with a code
+// makes PiDash a trusted device, and the NAS's token for that is kept, for
+// that NAS and user only, and never shown on the page.
+func TestACodeOnceMakesPiDashTrustedByTheNAS(t *testing.T) {
+	s, _, _ := newSettingsServer(t, "")
+	var mu sync.Mutex
+	device := ""
+	nas := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		mu.Lock()
+		defer mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if r.Form.Get("api") != "SYNO.API.Auth" {
+			_, _ = io.WriteString(w, `{"success":true,"data":{"folder":{"id":1}}}`)
+			return
+		}
+		switch {
+		case r.Form.Get("passwd") != "NAS-PW":
+			_, _ = io.WriteString(w, `{"success":false,"error":{"code":400}}`)
+		case device != "" && r.Form.Get("device_id") == device:
+			_, _ = io.WriteString(w, `{"success":true,"data":{"sid":"s2"}}`)
+		case r.Form.Get("otp_code") == "":
+			_, _ = io.WriteString(w, `{"success":false,"error":{"code":403}}`)
+		case r.Form.Get("otp_code") != "123456":
+			_, _ = io.WriteString(w, `{"success":false,"error":{"code":404}}`)
+		default:
+			device = "TRUSTED-TOKEN"
+			_, _ = io.WriteString(w, `{"success":true,"data":{"sid":"s1","device_id":"TRUSTED-TOKEN"}}`)
+		}
+	}))
+	t.Cleanup(nas.Close)
+	if err := s.settings.Save(settings.Update{Photos: &settings.Photos{Source: "synology",
+		Synology: settings.Synology{URL: nas.URL, Username: "pi", Password: "NAS-PW", Quality: "preview"}}}); err != nil {
+		t.Fatal(err)
+	}
+	test := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/api/settings/test-synology", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		s.mux.ServeHTTP(rec, req)
+		return rec
+	}
+	page := `{"url":"` + nas.URL + `","username":"pi"`
+	// Without a code: the page is told that one is needed, and why.
+	if rec := test(page + `}`); rec.Code != http.StatusPreconditionFailed || !strings.Contains(rec.Body.String(), "2-step verification") {
+		t.Fatalf("without a code: %d %s", rec.Code, rec.Body)
+	}
+	if rec := test(page + `,"otp":"123456"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"trusted":true`) {
+		t.Fatalf("with the code: %d %s", rec.Code, rec.Body)
+	}
+	// From now on no code: the test, and the photos once the settings apply.
+	if rec := test(page + `}`); rec.Code != http.StatusOK {
+		t.Fatalf("after the code: %d %s", rec.Code, rec.Body)
+	}
+	cfg, _ := s.settings.Effective()
+	if cfg.Photos.Synology.DeviceID != "TRUSTED-TOKEN" {
+		t.Fatalf("the photos would sign in with %q", cfg.Photos.Synology.DeviceID)
+	}
+	view, _ := json.Marshal(s.settings.View())
+	if strings.Contains(string(view), "TRUSTED-TOKEN") || !s.settings.View().Photos.Synology.Trusted {
+		t.Fatalf("the page is shown %s", view)
+	}
+	// Saving the page, which knows nothing of it, keeps it.
+	if err := s.settings.Save(settings.Update{Photos: &settings.Photos{Source: "synology",
+		Synology: settings.Synology{URL: nas.URL + "/", Username: "pi", Quality: "preview"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ := s.settings.Effective(); cfg.Photos.Synology.DeviceID != "TRUSTED-TOKEN" {
+		t.Fatal("saving the page lost the NAS's trust")
+	}
+	// Another user on that NAS does not inherit it.
+	if s.settings.SynologyDevice(nas.URL, "someone") != "" {
+		t.Fatal("the trust went to another user")
+	}
+}

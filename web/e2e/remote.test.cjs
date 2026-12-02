@@ -1999,6 +1999,75 @@ test("a still photo costs nothing: no pictures are asked for, and the screen is 
   }
 });
 
+test("a NAS account with 2-step verification: the settings ask for a code once, then PiDash is trusted", async () => {
+  const own = await startPiDash(APPS);
+  const http = require("node:http");
+  let trusted = "";
+  const nas = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const form = new URLSearchParams(body);
+      res.setHeader("Content-Type", "application/json");
+      if (form.get("api") !== "SYNO.API.Auth") return res.end('{"success":true,"data":{"folder":{"id":1}}}');
+      if (form.get("passwd") !== "NAS-PW") return res.end('{"success":false,"error":{"code":400}}');
+      if (trusted && form.get("device_id") === trusted) return res.end('{"success":true,"data":{"sid":"s2"}}');
+      if (!form.get("otp_code")) return res.end('{"success":false,"error":{"code":403}}');
+      if (form.get("otp_code") !== "123456") return res.end('{"success":false,"error":{"code":404}}');
+      trusted = "TOKEN-" + form.get("device_name");
+      res.end(JSON.stringify({ success: true, data: { sid: "s1", device_id: trusted } }));
+    });
+  });
+  await new Promise((r) => nas.listen(0, "127.0.0.1", r));
+  try {
+    const page = await openPage(own.base, "/settings#photos");
+    await page.waitForSelector("#main:not([hidden])");
+    await page.selectOption("#p-source", "synology");
+    await page.fill("#s-url", `http://127.0.0.1:${nas.address().port}`);
+    await page.fill("#s-user", "pi");
+    await page.fill("#s-pass", "NAS-PW");
+    assert.equal(await page.isHidden("#s-otp-field"), true, "no code is asked for before the NAS asks");
+
+    // The NAS asks for a code: the field appears, and says what to do.
+    await page.click("#s-test");
+    await page.waitForFunction(() => /2-step verification/.test(document.getElementById("s-result").textContent));
+    assert.equal(await page.isVisible("#s-otp-field"), true);
+    // A wrong one, then the right one.
+    await page.fill("#s-otp", "000000");
+    await page.click("#s-test");
+    await page.waitForFunction(() => /not accepted/.test(document.getElementById("s-result").textContent));
+    await page.fill("#s-otp", "123 456");
+    await page.click("#s-test");
+    await page.waitForFunction(() => /trusts PiDash/.test(document.getElementById("s-result").textContent));
+    assert.match(trusted, /^TOKEN-PiDash/, "the NAS lists PiDash by name among its trusted devices");
+    assert.equal(await page.isHidden("#s-otp-field"), true);
+    assert.equal(await page.isVisible("#s-trusted"), true);
+
+    // Saved, it holds; and the token itself never reaches the page.
+    await page.click("#save");
+    let view = {};
+    for (let i = 0; i < 50 && view.photos?.synology?.trusted !== true; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      try {
+        view = await (await fetch(own.base + "/api/settings")).json();
+      } catch {
+        /* restarting */
+      }
+    }
+    assert.equal(view.photos?.synology?.trusted, true);
+    assert.equal(JSON.stringify(view).includes(trusted), false, "the token is not shown");
+    // A test without any code now goes through.
+    await page.waitForSelector("#main:not([hidden])");
+    await page.click("#s-test");
+    await page.waitForFunction(() => /Connected/.test(document.getElementById("s-result").textContent));
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    nas.close();
+    await own.stop();
+  }
+});
+
 test("the status page says how busy the processor is: in percent, as the load average, or both", async () => {
   const shown = async (display) => {
     // Readings every second, so the second one (the first with a percentage) comes soon.

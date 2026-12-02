@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,11 +40,16 @@ type fakeNAS struct {
 	t  *testing.T
 	mu sync.Mutex
 
-	password  string
-	sharedOff bool
-	sid       int
-	logins    int
-	thumbs    int
+	password string
+	// twoStep asks for a code of 2-step verification (code) unless the
+	// trusted device's token (device) comes along; oldDSM knows no version 7.
+	twoStep, oldDSM bool
+	code, device    string
+	lastLogin       url.Values
+	sharedOff       bool
+	sid             int
+	logins          int
+	thumbs          int
 	// noPlaces makes the NAS refuse to list where photos were taken.
 	noPlaces  bool
 	placeAsks int
@@ -152,13 +159,39 @@ func (n *fakeNAS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer n.mu.Unlock()
 
 	if api == "SYNO.API.Auth" {
+		n.lastLogin = r.Form
+		if r.Form.Get("version") == "7" && n.oldDSM {
+			fail(104)
+			return
+		}
 		if r.Form.Get("account") != "pidash" || r.Form.Get("passwd") != n.password {
 			fail(400)
 			return
 		}
+		answer := map[string]string{}
+		if n.twoStep && (n.device == "" || r.Form.Get("device_id") != n.device) {
+			switch otp := r.Form.Get("otp_code"); {
+			case otp == "":
+				fail(403)
+				return
+			case otp != n.code:
+				fail(404)
+				return
+			}
+			if r.Form.Get("enable_device_token") == "yes" && r.Form.Get("device_name") != "" {
+				n.device = "trusted-" + strconv.Itoa(n.sid+1)
+				// Version 7 calls it device_id, version 6 did.
+				if r.Form.Get("version") == "7" {
+					answer["device_id"] = n.device
+				} else {
+					answer["did"] = n.device
+				}
+			}
+		}
 		n.sid++
 		n.logins++
-		ok(map[string]string{"sid": "sid-" + strconv.Itoa(n.sid)})
+		answer["sid"] = "sid-" + strconv.Itoa(n.sid)
+		ok(answer)
 		return
 	}
 	if n.sid == 0 || r.Form.Get("_sid") != "sid-"+strconv.Itoa(n.sid) {
@@ -600,3 +633,53 @@ func TestSynologyPlaceNamesAreABonus(t *testing.T) {
 	}
 	_ = nas
 }
+
+// An account with 2-step verification: without a code the NAS refuses, and
+// says why; with a wrong one too; with the right one PiDash becomes a
+// trusted device, and its token alone signs in from then on. A plain
+// account signs in as it always has, with no word of devices.
+func TestSynologyWithTwoStepVerification(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		nas, plain := newFakeNAS(t)
+		if _, err := plain.Folders(context.Background(), ""); err != nil {
+			t.Fatal(err)
+		}
+		if nas.lastLogin.Get("version") != "6" || nas.lastLogin.Has("device_name") || nas.lastLogin.Has("otp_code") {
+			t.Fatalf("a plain sign-in changed: %v", nas.lastLogin)
+		}
+
+		nas.twoStep, nas.oldDSM, nas.code = true, old, "123456"
+		base := strings.TrimSuffix(plainURL(plain), "/")
+		open := func(otp, device string) *Synology {
+			return NewSynology(SynologyOptions{URL: base, Username: "pidash", Password: "secret", OTP: otp, DeviceID: device})
+		}
+		if _, err := open("", "").Folders(context.Background(), ""); !errors.Is(err, ErrTwoStep) {
+			t.Fatalf("without a code: %v", err)
+		}
+		if _, err := open("654321", "").Folders(context.Background(), ""); err == nil || !strings.Contains(err.Error(), "not accepted") {
+			t.Fatalf("with a wrong code: %v", err)
+		}
+		withCode := open("123 456", "")
+		if _, err := withCode.Folders(context.Background(), ""); err != nil {
+			t.Fatalf("with the code (DSM 6: %v): %v", old, err)
+		}
+		token := withCode.DeviceID()
+		if token == "" || token != nas.device || nas.lastLogin.Get("device_name") == "" {
+			t.Fatalf("no token kept (DSM 6: %v): %q, NAS has %q", old, token, nas.device)
+		}
+		// The token alone, later and anew.
+		if _, err := open("", token).Folders(context.Background(), ""); err != nil {
+			t.Fatalf("with the token (DSM 6: %v): %v", old, err)
+		}
+		if nas.lastLogin.Has("otp_code") || nas.lastLogin.Get("device_id") != token {
+			t.Fatalf("sign-in with the token sent %v", nas.lastLogin)
+		}
+		// The NAS forgot PiDash (the device was removed there): a code is asked for again.
+		nas.device = "something else"
+		if _, err := open("", token).Folders(context.Background(), ""); !errors.Is(err, ErrTwoStep) {
+			t.Fatalf("after the NAS forgot PiDash: %v", err)
+		}
+	}
+}
+
+func plainURL(s *Synology) string { return s.base }
