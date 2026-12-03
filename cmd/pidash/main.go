@@ -27,6 +27,7 @@ import (
 	"github.com/DarioRomano/PiDash/internal/logring"
 	"github.com/DarioRomano/PiDash/internal/maps"
 	"github.com/DarioRomano/PiDash/internal/photos"
+	"github.com/DarioRomano/PiDash/internal/pihole"
 	"github.com/DarioRomano/PiDash/internal/playing"
 	"github.com/DarioRomano/PiDash/internal/power"
 	"github.com/DarioRomano/PiDash/internal/providers"
@@ -570,7 +571,14 @@ func main() {
 		// While a video plays, the Pi has better things to do than make covers.
 		films.Busy = func() bool { return appManager.Status().Running == videos.AppID }
 	}
+	hole := piholeOf(cfg, *mock)
+	if hole != nil {
+		// Its session is ended with PiDash, so that it does not take up one
+		// of the few places Pi-hole has until it runs out.
+		defer hole.Close(context.Background())
+	}
 	srv = server.New(cfg, log, static, server.Deps{
+		Pihole: hole,
 		Art:    artService(cfg, *mock, version, log),
 		Videos: films, PretendTV: pretendTV, Radar: rainRadar(cfg, *mock, version),
 		Kiosk: kioskControl, Apps: appManager, Photos: photoService,
@@ -621,6 +629,12 @@ func main() {
 		// service simply keeps running, with the same process id.
 		phoneInput.Close()
 		stop()
+		if hole != nil {
+			// What is deferred does not happen across the restart.
+			closing, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			hole.Close(closing)
+			cancel()
+		}
 		exe, exeErr := os.Executable()
 		if exeErr == nil {
 			log.Info("restarting to apply the saved settings")
@@ -970,4 +984,21 @@ func runCEC(command, cfgPath string) int {
 		return 1
 	}
 	return 0
+}
+
+// piholeOf returns the Pi-hole whose day the TV shows, or nil for none. In
+// development a pretend one stands in for any address.
+func piholeOf(cfg config.Config, mock bool) server.Pihole {
+	p := cfg.Pihole
+	switch {
+	case !p.Enabled():
+		return nil
+	case mock:
+		return &pihole.Mock{}
+	}
+	lists := 6
+	if p.HideLists {
+		lists = 0
+	}
+	return pihole.New(pihole.Options{URL: p.URL, Password: p.Password, InsecureTLS: p.InsecureTLS, Lists: lists})
 }

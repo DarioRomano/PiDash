@@ -75,6 +75,8 @@ export interface ClientConfig {
   tv_inputs?: string[];
   /** The name of the Wi-Fi for visitors; empty when none is set up. */
   guest_wifi?: string;
+  /** A Pi-hole is set up: its page is in the app row. */
+  pihole?: boolean;
 }
 
 export interface StateEntry<T = unknown> {

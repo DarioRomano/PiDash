@@ -143,6 +143,16 @@ hidden = false
 stop = ""    # like "Zürich, Bellevue"; empty: off
 walk = 0     # minutes it takes to get there: what leaves sooner is left out
 
+# --- Pi-hole --------------------------------------------------------------------
+# The day of a Pi-hole (version 6 or newer) on a page of its own on the TV,
+# where it can also be paused for a while. Set up under Settings, Home and
+# guests; or here.
+[pihole]
+url = ""             # its address, like "http://127.0.0.1" for one on this Pi; empty: off
+password = ""        # best an app password (Pi-hole: Settings, Web interface / API)
+insecure_tls = false # true for an https:// address with Pi-hole's own certificate
+hide_lists = false   # true leaves out the most blocked domains and the busiest devices
+
 # --- Sound ----------------------------------------------------------------------
 # The output and its volume are chosen under Settings, Sound.
 [sound]

@@ -1,0 +1,339 @@
+// The Pi-hole's page: how the last 24 hours went (queries, what was blocked,
+// hour by hour), what was blocked most and which devices asked most, and its
+// blocking, to pause for a while and switch on again. It is the Pi-hole's
+// own web interface in short, readable from the sofa.
+import { t } from "./i18n";
+import type { Menu } from "./menu";
+import { postJSON, sayRefusal, toast, UNREACHABLE } from "./notify";
+import { play } from "./sfx";
+import type { Action } from "./types";
+
+interface Count {
+  name: string;
+  count: number;
+}
+export interface PiholeOverview {
+  queries: number;
+  blocked: number;
+  percent: number;
+  domains: number;
+  updated?: number;
+  clients: number;
+  blocking: string;
+  until?: number;
+  history: { at: number; total: number; blocked: number }[];
+  topBlocked?: Count[];
+  topDevices?: Count[];
+  now: number;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = className;
+  e.textContent = text;
+  return e;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+// How often the page asks again while it is open.
+const REFRESH_MS = 10_000;
+
+/** A round number at or above n, for the top of the chart's scale, close enough that the bars use the height. */
+export function niceCeiling(n: number): number {
+  if (n <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(n)));
+  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= n) return m * p;
+  return 10 * p;
+}
+
+/** The 10-minute slots of the last 24 hours, added up hour by hour: 24 bars, the last for the hour now. */
+export function hourly(o: PiholeOverview): { hour: number; allowed: number; blocked: number }[] {
+  const nowHour = Math.floor(o.now / 3600);
+  const bars = Array.from({ length: 24 }, (_, i) => ({ hour: nowHour - 23 + i, allowed: 0, blocked: 0 }));
+  for (const s of o.history) {
+    const i = Math.floor(s.at / 3600) - (nowHour - 23);
+    if (i < 0 || i >= 24) continue;
+    bars[i].blocked += s.blocked;
+    bars[i].allowed += Math.max(0, s.total - s.blocked);
+  }
+  return bars;
+}
+
+export class PiholePage {
+  private opened = false;
+  private last: PiholeOverview | null = null;
+  private timer = 0;
+  private hour24 = true;
+  private locale: string | undefined;
+
+  constructor(
+    private root: HTMLElement,
+    private menu: Menu,
+    private onToggle: (open: boolean) => void,
+    /** What the tile says has changed: the app row is to be drawn anew. */
+    private onChange: () => void,
+  ) {
+    root.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+  }
+
+  get isOpen() {
+    return this.opened;
+  }
+
+  configure(hour24: boolean, locale: string | undefined) {
+    this.hour24 = hour24;
+    this.locale = locale;
+  }
+
+  /** The tile's line: how much was blocked, or that blocking is paused. */
+  get sub(): string | undefined {
+    const o = this.last;
+    if (!o) return undefined;
+    if (o.blocking !== "enabled") return t("blocking paused");
+    return t("{n} % blocked", { n: o.percent.toFixed(o.percent < 10 ? 1 : 0) });
+  }
+
+  /** Asks the Pi again; returns whether it answered. */
+  async look(): Promise<boolean> {
+    try {
+      const res = await fetch("/api/pihole", { cache: "no-store" });
+      if (!res.ok) {
+        if (this.opened) this.problem((await res.text()).trim());
+        return false;
+      }
+      const before = this.sub;
+      this.last = (await res.json()) as PiholeOverview;
+      if (this.sub !== before) this.onChange();
+      return true;
+    } catch {
+      if (this.opened) this.problem(t("The Pi did not answer."));
+      return false;
+    }
+  }
+
+  open() {
+    if (this.opened) return;
+    this.opened = true;
+    this.root.classList.add("open");
+    this.root.setAttribute("aria-hidden", "false");
+    this.onToggle(true);
+    if (this.last) this.render(this.last);
+    else this.root.replaceChildren(el("h2", "", "Pi-hole"), el("p", "grid-note", t("Loading…")));
+    void this.refresh();
+  }
+
+  close() {
+    if (!this.opened) return;
+    this.opened = false;
+    window.clearTimeout(this.timer);
+    this.root.classList.remove("open");
+    this.root.setAttribute("aria-hidden", "true");
+    this.onToggle(false);
+  }
+
+  private async refresh() {
+    window.clearTimeout(this.timer);
+    if (!this.opened) return;
+    if ((await this.look()) && this.opened && this.last && !this.menu.isOpen) this.render(this.last);
+    if (this.opened) this.timer = window.setTimeout(() => void this.refresh(), REFRESH_MS);
+  }
+
+  handle(action: Action): boolean {
+    if (!this.opened) return false;
+    switch (action) {
+      case "back":
+      case "home":
+        play("back");
+        this.close();
+        break;
+      case "select":
+      case "menu":
+        play("select");
+        this.switchMenu();
+        break;
+      default:
+        play("edge");
+    }
+    return true;
+  }
+
+  private time(seconds: number) {
+    return new Date(seconds * 1000).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit", hour12: !this.hour24 });
+  }
+
+  private number(n: number) {
+    return n.toLocaleString(this.locale);
+  }
+
+  private problem(text: string) {
+    this.root.replaceChildren(el("h2", "", "Pi-hole"), el("p", "grid-note", text), el("div", "help-foot", t("Back closes")));
+  }
+
+  /** Pausing and switching on, asked as a short list. */
+  private switchMenu() {
+    const o = this.last;
+    if (!o) return;
+    const on = o.blocking === "enabled";
+    const choices = on
+      ? [
+          { label: t("Pause for 5 minutes"), minutes: 5 },
+          { label: t("Pause for 30 minutes"), minutes: 30 },
+          { label: t("Pause for an hour"), minutes: 60 },
+          { label: t("Pause until switched on again"), minutes: 0 },
+        ]
+      : [{ label: t("Switch blocking on now"), minutes: -1 }];
+    this.menu.open(t("Ad blocking"), choices.map((c) => ({ label: c.label })), 0, async (i) => {
+      const c = choices[i];
+      try {
+        const res = await postJSON("/api/pihole/blocking", c.minutes < 0 ? { on: true } : { on: false, minutes: c.minutes });
+        if (!res.ok) return sayRefusal(res, 10000);
+        this.last = (await res.json()) as PiholeOverview;
+        this.onChange();
+        toast(c.minutes < 0 ? t("Ads are blocked again.") : c.minutes === 0 ? t("Blocking is paused until it is switched on again.") : t("Blocking is paused for {n} minutes.", { n: c.minutes }), 5000);
+        if (this.opened) this.render(this.last);
+      } catch {
+        toast(UNREACHABLE, 6000);
+      }
+    });
+  }
+
+  private render(o: PiholeOverview) {
+    const head = el("div", "ph-head");
+    head.append(el("h2", "", "Pi-hole"));
+    const on = o.blocking === "enabled";
+    const state = el("div", `ph-state ${on ? "ph-on" : "ph-off"}`);
+    state.append(el("span", "ph-dot"));
+    state.append(
+      el(
+        "span",
+        "",
+        on ? t("Blocking ads") : o.until ? t("Paused until {time}", { time: this.time(o.until) }) : o.blocking === "disabled" ? t("Blocking is off") : t("Blocking: {state}", { state: o.blocking }),
+      ),
+    );
+    head.append(state);
+
+    const stats = el("div", "ph-stats");
+    const stat = (value: string, label: string, sub = "") => {
+      const s = el("div", "ph-stat");
+      s.append(el("div", "ph-value", value), el("div", "ph-label", label));
+      if (sub) s.append(el("div", "ph-sub", sub));
+      stats.append(s);
+    };
+    stat(this.number(o.queries), t("Queries"), t("{n} devices", { n: o.clients }));
+    stat(this.number(o.blocked), t("Blocked"));
+    stat(`${o.percent.toFixed(1)} %`, t("Blocked share"));
+    stat(this.number(o.domains), t("Domains on the block lists"), o.updated ? t("updated {date}", { date: new Date(o.updated * 1000).toLocaleDateString(this.locale, { day: "numeric", month: "short" }) }) : "");
+
+    const chart = el("section", "ph-chart");
+    const title = el("div", "ph-chart-head");
+    title.append(el("h3", "", t("Last 24 hours")));
+    const legend = el("div", "ph-legend");
+    for (const [cls, name] of [
+      ["ph-allowed", t("Allowed")],
+      ["ph-blocked", t("Blocked")],
+    ]) {
+      const item = el("span", "ph-key");
+      item.append(el("i", cls), document.createTextNode(name));
+      legend.append(item);
+    }
+    title.append(legend);
+    chart.append(title, this.bars(o));
+
+    const page = el("div", "ph-page");
+    page.append(head, stats, chart);
+    if (o.topBlocked?.length || o.topDevices?.length) {
+      const lists = el("div", "ph-lists");
+      const list = (heading: string, rows: Count[]) => {
+        const box = el("section", "ph-list");
+        box.append(el("h3", "", heading));
+        const top = Math.max(1, ...rows.map((r) => r.count));
+        for (const r of rows.slice(0, 6)) {
+          const row = el("div", "ph-row");
+          const name = el("div", "ph-name", r.name);
+          name.dataset.noTranslate = "";
+          const share = el("div", "ph-share");
+          const fill = el("i", "");
+          fill.style.width = `${Math.max(2, (100 * r.count) / top)}%`;
+          share.append(fill);
+          row.append(name, share, el("div", "ph-count", this.number(r.count)));
+          box.append(row);
+        }
+        lists.append(box);
+      };
+      if (o.topBlocked?.length) list(t("Blocked most"), o.topBlocked);
+      if (o.topDevices?.length) list(t("Asking most"), o.topDevices);
+      page.append(lists);
+    }
+    page.append(el("div", "help-foot", on ? t("OK pauses blocking · Back closes") : t("OK switches blocking on · Back closes")));
+    this.root.replaceChildren(page);
+  }
+
+  /** The day as 24 bars: allowed queries below, blocked ones on top. */
+  private bars(o: PiholeOverview): SVGSVGElement {
+    const W = 1680;
+    const H = 260;
+    const left = 70; // room for the scale's numbers
+    const bottom = 40; // room for the hours
+    const top = 10;
+    const data = hourly(o);
+    const max = niceCeiling(Math.max(...data.map((d) => d.allowed + d.blocked)));
+    const plotW = W - left;
+    const plotH = H - bottom - top;
+    const slot = plotW / data.length;
+    const barW = slot - 10;
+    const y = (v: number) => top + plotH - (v / max) * plotH;
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "ph-bars", role: "img", "aria-label": t("Queries per hour, allowed and blocked, over the last 24 hours") });
+    // A recessive scale: the bottom, the middle and the top.
+    for (const v of [0, max / 2, max]) {
+      root.append(svg("line", { x1: left, x2: W, y1: y(v), y2: y(v), class: v === 0 ? "ph-base" : "ph-grid" }));
+      const label = svg("text", { x: left - 14, y: y(v) + 8, "text-anchor": "end", class: "ph-axis" });
+      label.textContent = this.number(v);
+      root.append(label);
+    }
+    data.forEach((d, i) => {
+      const x = left + i * slot + 5;
+      const group = svg("g", {});
+      const tip = svg("title", {});
+      tip.textContent = `${this.time(d.hour * 3600)}: ${t("{n} allowed", { n: this.number(d.allowed) })}, ${t("{n} blocked", { n: this.number(d.blocked) })}`;
+      group.append(tip);
+      // Allowed from the baseline; blocked above it, apart by the surface's
+      // 2 points, with the round end at the top of the stack.
+      const hA = (d.allowed / max) * plotH;
+      const hB = (d.blocked / max) * plotH;
+      const r = Math.min(4, barW / 2);
+      if (hA > 0) {
+        const roundTop = hB < 2;
+        group.append(svg("path", { d: bar(x, y(0), barW, hA, roundTop ? r : 0), class: "ph-allowed" }));
+      }
+      if (hB > 0) {
+        const gap = hA > 0 ? 2 : 0;
+        const base = y(0) - hA - gap;
+        group.append(svg("path", { d: bar(x, base, barW, Math.max(1, hB), r), class: "ph-blocked" }));
+      }
+      root.append(group);
+      // Every third hour named, and the one now.
+      if (i % 3 === 2 || i === data.length - 1) {
+        const label = svg("text", { x: x + barW / 2, y: H - 8, "text-anchor": "middle", class: "ph-axis" });
+        label.textContent = i === data.length - 1 ? t("now") : this.time(d.hour * 3600);
+        root.append(label);
+      }
+    });
+    return root;
+  }
+}
+
+/** A bar from the baseline up: square at the bottom, rounded by r at the top. */
+function bar(x: number, baseY: number, w: number, h: number, r: number): string {
+  const topY = baseY - h;
+  const rr = Math.min(r, h);
+  return `M${x},${baseY}V${topY + rr}Q${x},${topY} ${x + rr},${topY}H${x + w - rr}Q${x + w},${topY} ${x + w},${topY + rr}V${baseY}Z`;
+}

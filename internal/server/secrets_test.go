@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DarioRomano/PiDash/internal/pihole"
 	"github.com/DarioRomano/PiDash/internal/settings"
 )
 
@@ -258,5 +259,70 @@ func TestACodeOnceMakesPiDashTrustedByTheNAS(t *testing.T) {
 	// Another user on that NAS does not inherit it.
 	if s.settings.SynologyDevice(nas.URL, "someone") != "" {
 		t.Fatal("the trust went to another user")
+	}
+}
+
+// The Pi-hole's day (which device asked for which domain) is for the TV, as
+// Pi-hole's own pages are for whoever has its password; so is its switch.
+// Its stored password goes to that Pi-hole only.
+func TestThePiholeIsForTheTVAndItsPasswordForItself(t *testing.T) {
+	s, srv, _ := newSettingsServer(t, "")
+	s.pihole = &pihole.Mock{}
+	if rec := fromElsewhere(s, "GET", "/api/pihole", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("another device asked for the Pi-hole's day: %d", rec.Code)
+	}
+	if rec := fromElsewhere(s, "POST", "/api/pihole/blocking", `{"on":false,"minutes":5}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("another device paused blocking: %d", rec.Code)
+	}
+	res, err := http.Get(srv.URL + "/api/pihole")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var o pihole.Overview
+	_ = json.NewDecoder(res.Body).Decode(&o)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || o.Queries == 0 || len(o.Top) == 0 {
+		t.Fatalf("on the TV: %d %+v", res.StatusCode, o)
+	}
+	res, err = http.Post(srv.URL+"/api/pihole/blocking", "application/json", strings.NewReader(`{"on":false,"minutes":5}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = json.NewDecoder(res.Body).Decode(&o)
+	res.Body.Close()
+	if o.Blocking != "disabled" || o.Until == 0 {
+		t.Fatalf("paused from the TV: %+v", o)
+	}
+
+	// The settings test: the stored password for the same address only.
+	var mu sync.Mutex
+	var got []string
+	hole := func() *httptest.Server {
+		h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/auth" && r.Method == http.MethodPost {
+				var in struct{ Password string }
+				_ = json.NewDecoder(r.Body).Decode(&in)
+				mu.Lock()
+				got = append(got, in.Password)
+				mu.Unlock()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"session":{"valid":true,"sid":"x"},"queries":{"total":10,"blocked":2,"percent_blocked":20},"blocking":"enabled","history":[]}`)
+		}))
+		t.Cleanup(h.Close)
+		return h
+	}
+	own, other := hole(), hole()
+	if err := s.settings.Save(settings.Update{Pihole: &settings.Pihole{URL: own.URL, Password: "PIHOLE-PW", Lists: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := fromElsewhere(s, "POST", "/api/settings/test-pihole", `{"url":"`+own.URL+`/admin/"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"queries":10`) {
+		t.Fatalf("own Pi-hole: %d %s", rec.Code, rec.Body)
+	}
+	fromElsewhere(s, "POST", "/api/settings/test-pihole", `{"url":"`+other.URL+`"}`)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[0] != "PIHOLE-PW" || got[1] != "" {
+		t.Fatalf("passwords sent: %q", got)
 	}
 }

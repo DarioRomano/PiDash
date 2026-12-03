@@ -34,6 +34,7 @@ import { placesList, tripsList } from "./journeys";
 import { Places } from "./places";
 import { openPowerMenu, QuickBluetooth } from "./quickmenus";
 import { Quiz } from "./quiz";
+import { PiholePage } from "./pihole";
 import { Radar } from "./radar";
 import { Rail, type RailItem } from "./rail";
 import { fitToScreen, keepAwake, startPixelShift } from "./screen";
@@ -80,6 +81,8 @@ import {
   SPEED_ID,
   STATUS_GLYPH,
   STATUS_ID,
+  PIHOLE_GLYPH,
+  PIHOLE_ID,
   STOP_GLYPH,
   STOP_ID,
   VIDEOS_GLYPH,
@@ -282,6 +285,8 @@ const help = new Help($("#help"), () => syncPanels());
 // --- Wi-Fi for visitors ---------------------------------------------------------
 
 let guestWifi = "";
+let piholeSetUp = false;
+let piholeAsked = 0;
 /** Only the dashboard is served (a container): there is no desktop behind it, and no machine to switch off. */
 let standalone = false;
 const wifiPanel: WifiPanel = new WifiPanel($("#wifi-panel"), () => syncPanels());
@@ -329,7 +334,7 @@ const photos: PhotoActions = new PhotoActions({
 
 /** Whatever covers the whole screen hides the clock, the weather and the rest. */
 function syncPanels() {
-  stage.classList.toggle("panel-open", weather.isOpen || help.isOpen || statusPanel.isOpen || wifiPanel.isOpen || photoInfo.isOpen || whatsNew.isOpen || gridPage.isOpen || places.isOpen || quiz.isOpen);
+  stage.classList.toggle("panel-open", weather.isOpen || help.isOpen || piholePage.isOpen || statusPanel.isOpen || wifiPanel.isOpen || photoInfo.isOpen || whatsNew.isOpen || gridPage.isOpen || places.isOpen || quiz.isOpen);
 }
 
 // --- Short lists: Bluetooth, restarting ----------------------------------------------
@@ -350,6 +355,15 @@ const bluetooth: QuickBluetooth = new QuickBluetooth(
 
 let lastSystem: SystemState | null = null;
 let processorAs = "percent";
+// --- Pi-hole: the day of the ad blocker on this Pi or elsewhere ------------------------
+
+const piholePage: PiholePage = new PiholePage(
+  $("#pihole"),
+  menu,
+  () => syncPanels(),
+  () => rail.setItems(railItems()),
+);
+
 const statusPanel: StatusPanel = new StatusPanel(
   $("#status-panel"),
   () => lastSystem,
@@ -399,6 +413,11 @@ const rail = new Rail(
     if (open) update.tell();
     // A controller may have connected since the row was last looked at.
     if (open) void bluetooth.look();
+    // What the Pi-hole tile says, at most once a minute.
+    if (open && piholeSetUp && Date.now() - piholeAsked > 60_000) {
+      piholeAsked = Date.now();
+      void piholePage.look();
+    }
   },
 );
 
@@ -680,6 +699,7 @@ function railItems(): RailItem[] {
   if (trips > 0) items.push({ id: TRIPS_ID, label: "Trips", glyph: TRIPS_GLYPH, sub: t(trips === 1 ? "1 trip" : "{n} trips", { n: trips }) });
   if (photosNow?.quiz) items.push({ id: QUIZ_ID, label: "Photo quiz", glyph: QUIZ_GLYPH, sub: t("which year, and where?") });
   if (guestWifi) items.push({ id: WIFI_ID, label: "Guest Wi-Fi", glyph: WIFI_GLYPH, sub: guestWifi });
+  if (piholeSetUp) items.push({ id: PIHOLE_ID, label: "Pi-hole", glyph: PIHOLE_GLYPH, sub: piholePage.sub });
   items.push({ id: STATUS_ID, label: "Status", glyph: STATUS_GLYPH });
   items.push({ id: SETTINGS_ID, label: "Settings", glyph: GEAR_GLYPH, sub: update.version ? "Update available" : undefined, notice: !!update.version });
   if (!standalone) {
@@ -778,6 +798,11 @@ async function activateRailItem(item: RailItem) {
   if (item.id === WIFI_ID) {
     rail.close();
     wifiPanel.open();
+    return;
+  }
+  if (item.id === PIHOLE_ID) {
+    rail.close();
+    piholePage.open();
     return;
   }
   if (item.id === STATUS_ID) {
@@ -898,10 +923,12 @@ function applyConfig(cfg: ClientConfig) {
   const locale = d.locale || (d.language && d.language !== "en" ? d.language : "");
   clock.configure(d.clock_24h, locale);
   setSounds(d.sounds ?? true);
-  if ((cfg.guest_wifi ?? "") !== guestWifi || !!cfg.standalone !== standalone) {
+  if ((cfg.guest_wifi ?? "") !== guestWifi || !!cfg.standalone !== standalone || !!cfg.pihole !== piholeSetUp) {
     guestWifi = cfg.guest_wifi ?? "";
     standalone = !!cfg.standalone;
+    piholeSetUp = !!cfg.pihole;
     rail.setItems(railItems());
+    if (piholeSetUp) void piholePage.look();
   }
   stillBackground = d.background === "still";
   ambient.setStill(stillBackground || hot);
@@ -940,6 +967,7 @@ function applyConfig(cfg: ClientConfig) {
   weather.configure(d.clock_24h, locale);
   photoInfo.configure(d.clock_24h, locale || undefined);
   radar.configure(d.clock_24h, locale || undefined);
+  piholePage.configure(d.clock_24h, locale || undefined);
   if (artOffered !== !!cfg.art || artOn !== !!cfg.art_on) {
     artOffered = !!cfg.art;
     artOn = !!cfg.art_on;
@@ -1081,6 +1109,7 @@ input.on((action, ev) => {
   if (places.handle(action)) return;
   if (quiz.handle(action)) return;
   if (radar.handle(action)) return;
+  if (piholePage.handle(action)) return;
   if (help.handle(action)) return play("back");
   if (wifiPanel.handle(action)) return play("back");
   if (photoInfo.handle(action)) return;
@@ -1254,7 +1283,7 @@ connect("/events", {
   onOpen: (what) => {
     if (what.page !== "games" || !gamesOnPage || games().length === 0 || appsStatus.running !== "" || gridShows === "games") return;
     night.wake();
-    for (const page of [menu, radar, weather, statusPanel, wifiPanel, photoInfo, places, quiz, whatsNew, help, rail, photoBar]) page.close();
+    for (const page of [menu, radar, piholePage, weather, statusPanel, wifiPanel, photoInfo, places, quiz, whatsNew, help, rail, photoBar]) page.close();
     openGames();
   },
   onWaking: (pc) => toast(t("Waking {name}. This can take a minute.", { name: pc.name }), 60000),

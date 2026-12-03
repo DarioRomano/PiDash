@@ -38,6 +38,8 @@ type Config struct {
 	Calendar Calendar `toml:"calendar"`
 	// Departures are the next trams, buses and trains from a stop nearby.
 	Departures Departures `toml:"departures"`
+	// Pihole is a Pi-hole whose day the TV shows.
+	Pihole Pihole `toml:"pihole"`
 	// Home shows and switches devices of a Home Assistant installation.
 	Home Home `toml:"homeassistant"`
 	// Update controls automatic updates.
@@ -74,6 +76,25 @@ type Departures struct {
 	// URL replaces the timetable service, for a mirror or for tests.
 	URL string `toml:"url"`
 }
+
+// Pihole is the connection to a Pi-hole (version 6 or newer), whose day
+// the TV shows on a page of its own.
+type Pihole struct {
+	// URL is the address its web interface is opened with, without
+	// "/admin": "http://127.0.0.1" for one on this Pi. Empty switches it off.
+	URL string `toml:"url"`
+	// Password is its password, or better an application password made for
+	// PiDash (Pi-hole: Settings, Web interface / API). Empty where Pi-hole
+	// asks for none.
+	Password string `toml:"password"`
+	// InsecureTLS accepts the certificate Pi-hole makes for itself.
+	InsecureTLS bool `toml:"insecure_tls"`
+	// HideLists leaves out the most blocked domains and the busiest devices.
+	HideLists bool `toml:"hide_lists"`
+}
+
+// Enabled reports whether a Pi-hole is set up.
+func (p Pihole) Enabled() bool { return p.URL != "" }
 
 // Home is the connection to Home Assistant.
 type Home struct {
@@ -878,6 +899,11 @@ func (c *Config) Finish() error {
 	if u := c.Departures.URL; u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
 		return fmt.Errorf("departures.url must start with https:// or http://")
 	}
+	if u := strings.TrimSpace(c.Pihole.URL); u != "" {
+		if p, err := url.Parse(u); err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
+			return fmt.Errorf("pihole.url must be the address of the Pi-hole, like http://127.0.0.1, got %q", u)
+		}
+	}
 	if name := c.Sound.SpeakerName; len(name) > 60 || strings.ContainsAny(name, "\r\n") {
 		return fmt.Errorf("sound.speaker_name must be one line of at most 60 characters")
 	}
@@ -1063,6 +1089,8 @@ type Client struct {
 	TVInputs []string `json:"tv_inputs"`
 	// Radar is whether the rain radar is offered beside the forecast.
 	Radar bool `json:"radar"`
+	// Pihole is whether a Pi-hole is set up, whose page the app row offers.
+	Pihole bool `json:"pihole"`
 	// Art is whether paintings are offered in place of the photos, and
 	// ArtOn whether they are what is showing.
 	Art   bool `json:"art"`
@@ -1085,5 +1113,5 @@ func (c Config) ForClient() Client {
 	for _, in := range c.TV.Inputs {
 		inputs = append(inputs, in.Name)
 	}
-	return Client{TVInputs: inputs, Radar: c.Weather.Radar, Display: c.Display, Keys: c.Input.Keys, Radio: stations, GuestWifi: c.Wifi.Name, PhotoMap: c.Photos.Map, GamesPage: c.Games.Page, Videos: c.Videos.Source != ""}
+	return Client{TVInputs: inputs, Radar: c.Weather.Radar, Display: c.Display, Keys: c.Input.Keys, Radio: stations, GuestWifi: c.Wifi.Name, PhotoMap: c.Photos.Map, GamesPage: c.Games.Page, Videos: c.Videos.Source != "", Pihole: c.Pihole.Enabled()}
 }

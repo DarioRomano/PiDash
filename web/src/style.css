@@ -54,7 +54,7 @@ html, body {
 }
 /* Pages that cover the screen move with the rest, so their background
    reaches a little past their edges. */
-#help, #status-panel, #wifi-panel, #photo-info, #whatsnew, #grid-page, #places, #quiz, #radar { box-shadow: 0 0 0 24px rgba(12, 14, 20, 0.95); }
+#help, #status-panel, #wifi-panel, #photo-info, #whatsnew, #grid-page, #places, #quiz, #radar, #pihole { box-shadow: 0 0 0 24px rgba(12, 14, 20, 0.95); }
 #weather-panel { box-shadow: 0 0 0 24px rgba(12, 14, 20, 0.93); }
 
 #backdrop {
@@ -1059,7 +1059,7 @@ kbd {
 
 /* --- A page of things to choose from: games, videos ------------------------------------ */
 
-#grid-page, #places, #quiz, #radar {
+#grid-page, #places, #quiz, #radar, #pihole {
   position: absolute;
   inset: 0;
   padding: 60px 110px 40px;
@@ -1071,8 +1071,8 @@ kbd {
   transition: opacity 0.25s ease, transform 0.3s ease;
   pointer-events: none;
 }
-#grid-page.open, #places.open, #quiz.open, #radar.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
-#grid-page h2, #places h2, #quiz h2, #radar h2 { font-size: 48px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#grid-page.open, #places.open, #quiz.open, #radar.open, #pihole.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+#grid-page h2, #places h2, #quiz h2, #radar h2, #pihole h2 { font-size: 48px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid-note { font-size: 28px; color: var(--fg-dim); max-width: 1300px; line-height: 1.35; }
 .grid {
   flex: 1;
@@ -1171,3 +1171,44 @@ kbd {
 .rd-line i.ahead { background: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4); }
 .rd-line i.on { background: #fff; box-shadow: none; }
 .rd-line i.ahead.on { background: var(--accent); }
+
+/* The Pi-hole's page. The chart's two series are the first two categorical
+   colours, stepped for a dark surface (checked for colour-blind separation
+   and contrast against --bg): blue for allowed queries, orange for blocked. */
+#pihole {
+  --ph-allowed: #338ced;
+  --ph-blocked: #e76624;
+  z-index: 3;
+}
+.ph-page { display: flex; flex-direction: column; gap: 30px; min-height: 0; flex: 1; }
+.ph-head { display: flex; align-items: baseline; gap: 34px; }
+.ph-head h2 { margin-bottom: 0 !important; }
+.ph-state { display: flex; align-items: center; gap: 12px; font-size: 28px; color: var(--fg-dim); }
+.ph-dot { width: 16px; height: 16px; border-radius: 50%; background: #5ec27a; }
+.ph-off .ph-dot { background: #f0b429; }
+.ph-off { color: var(--fg); }
+.ph-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
+.ph-stat { padding: 22px 28px; border-radius: 22px; background: rgba(255, 255, 255, 0.05); }
+.ph-value { font-size: 58px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ph-label { margin-top: 4px; font-size: 25px; color: var(--fg-dim); }
+.ph-sub { margin-top: 2px; font-size: 21px; color: var(--fg-dim); opacity: 0.8; }
+.ph-chart-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.ph-chart h3, .ph-list h3 { font-size: 26px; font-weight: 500; color: var(--fg-dim); }
+.ph-legend { display: flex; gap: 30px; font-size: 22px; color: var(--fg-dim); }
+.ph-key { display: inline-flex; align-items: center; gap: 10px; }
+.ph-key i { width: 18px; height: 18px; border-radius: 4px; display: inline-block; }
+.ph-key i.ph-allowed { background: var(--ph-allowed); }
+.ph-key i.ph-blocked { background: var(--ph-blocked); }
+.ph-bars { width: 100%; height: auto; display: block; }
+.ph-bars .ph-allowed { fill: var(--ph-allowed); }
+.ph-bars .ph-blocked { fill: var(--ph-blocked); }
+.ph-bars .ph-grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
+.ph-bars .ph-base { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.5; }
+.ph-bars .ph-axis { fill: var(--fg-dim); font-size: 20px; font-variant-numeric: tabular-nums; }
+.ph-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; min-height: 0; }
+.ph-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 110px; align-items: center; gap: 20px; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 24px; }
+.ph-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-share { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.ph-share i { display: block; height: 100%; border-radius: 5px; background: rgba(255, 255, 255, 0.45); }
+.ph-count { text-align: right; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+#pihole .help-foot { margin-top: auto; }

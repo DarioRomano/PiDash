@@ -28,6 +28,9 @@ What it guards against, and what it does not:
   has to be typed again, so that the Pi never tries it on another server.
   The [backup](Settings#backup), which holds them all, needs the PIN, or
   without one a code that the TV shows.
+- **The Pi-hole's page is for the TV only.** Which device asked for which
+  domain is shown on the TV, and to no other device on the network; pausing
+  Pi-hole is done from the TV too. See [Pi-hole](Pi-hole#who-sees-it).
 - **Your photos are for everyone at home.** Any device on the network can
   look at the photos the dashboard shows, the places on their map, and the
   names of the videos, as the TV does; the PIN does not change that. Choose

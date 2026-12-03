@@ -14,6 +14,7 @@
 - [Apps](Apps)
 - [Games and videos](Games-and-videos)
 - [Music and sound](Music-and-sound)
+- [Pi-hole](Pi-hole)
 - [TV and remote](TV-and-remote)
 - [Performance and status](Performance-and-status)
 

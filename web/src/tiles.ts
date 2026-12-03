@@ -34,6 +34,11 @@ export const STOP_ID = "__stop-music";
 export const STOP_GLYPH =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
   '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/></svg>';
+export const PIHOLE_ID = "__pihole";
+// A shield: what keeps the adverts out. (Not Pi-hole's own logo.)
+export const PIHOLE_GLYPH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M12 3 4.500 6v5.500c0 4.600 3.200 8.300 7.500 9.500 4.300-1.200 7.500-4.900 7.500-9.500V6z"/><path d="m8.800 12.200 2.200 2.200 4.300-4.600"/></svg>';
 export const STATUS_ID = "__status";
 export const STATUS_GLYPH =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
@@ -81,7 +86,7 @@ export const PLACES_GLYPH = svg('<path d="M9 4.500 3.500 6.500v13L9 17.500l6 2 5
 export const OWN_TILES: Record<string, string> = {
   [WEATHER_ID]: "weather", [SOUND_ID]: "sound", [BLUETOOTH_ID]: "bluetooth", [SLEEP_ID]: "sleep",
   [WIFI_ID]: "wifi", [STATUS_ID]: "status", [EXIT_ID]: "desktop", [POWER_ID]: "power",
-  [PLACES_ID]: "places", [VIDEOS_ID]: "videos", [TRIPS_ID]: "trips", [QUIZ_ID]: "quiz",
+  [PLACES_ID]: "places", [VIDEOS_ID]: "videos", [TRIPS_ID]: "trips", [QUIZ_ID]: "quiz", [PIHOLE_ID]: "pihole",
 };
 export const SPEED_ID = "__photo-speed";
 export const SPEED_GLYPH =

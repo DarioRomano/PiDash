@@ -32,6 +32,7 @@ import (
 	"github.com/DarioRomano/PiDash/internal/logring"
 	"github.com/DarioRomano/PiDash/internal/maps"
 	"github.com/DarioRomano/PiDash/internal/photos"
+	"github.com/DarioRomano/PiDash/internal/pihole"
 	"github.com/DarioRomano/PiDash/internal/playing"
 	"github.com/DarioRomano/PiDash/internal/power"
 	"github.com/DarioRomano/PiDash/internal/providers"
@@ -102,6 +103,10 @@ type Server struct {
 	version    string
 	standalone bool
 	speakers   *receivers.Service
+	pihole     Pihole
+	piholeMu   sync.Mutex
+	piholeAt   time.Time
+	piholeLast *pihole.Overview
 	firstStart bool
 	urlFile    string
 	static     fs.FS
@@ -173,6 +178,8 @@ type Deps struct {
 	FirstStart bool
 	// Speakers is the Pi as a speaker for phones; may be nil.
 	Speakers *receivers.Service
+	// Pihole is the Pi-hole whose day the TV shows; nil for none.
+	Pihole Pihole
 	// Notices are start-up problems to show on the TV.
 	Notices []string
 	// URLFile is where the address actually in use is recorded for the
@@ -191,7 +198,7 @@ type Deps struct {
 func New(cfg config.Config, log *slog.Logger, static fs.FS, d Deps) *Server {
 	k, am, ps, newRunner := d.Kiosk, d.Apps, d.Photos, d.NewRunner
 	s := &Server{cfg: cfg, log: log, hub: newHub(), kiosk: k, apps: am, photos: ps, input: d.Input, tv: d.TV,
-		pin: pinGuard{pin: cfg.Remote.PIN}, version: d.Version, standalone: d.Standalone, speakers: d.Speakers, firstStart: d.FirstStart, urlFile: d.URLFile, notices: d.Notices,
+		pin: pinGuard{pin: cfg.Remote.PIN}, version: d.Version, standalone: d.Standalone, speakers: d.Speakers, pihole: d.Pihole, firstStart: d.FirstStart, urlFile: d.URLFile, notices: d.Notices,
 		settings: d.Settings, baseListen: d.BaseListen, started: time.Now().UnixMilli(), restart: make(chan struct{}),
 		static: static, mux: http.NewServeMux()}
 	s.runner = newRunner(func(e providers.Entry) { s.hub.broadcast("state", e) })
@@ -335,6 +342,9 @@ func New(cfg config.Config, log *slog.Logger, static fs.FS, d Deps) *Server {
 	s.mux.HandleFunc("GET /api/apps/{id}/icon", s.handleAppIcon)
 	s.mux.HandleFunc("GET /api/presets/{id}/icon", s.handlePresetIcon)
 	s.mux.HandleFunc("GET /api/speakers", s.handleSpeakers)
+	s.mux.HandleFunc("GET /api/pihole", s.handlePihole)
+	s.mux.HandleFunc("POST /api/pihole/blocking", s.handlePiholeBlocking)
+	s.mux.HandleFunc("POST /api/settings/test-pihole", s.handleTestPihole)
 	s.mux.HandleFunc("POST /api/setup/done", s.handleSetupDone)
 	s.mux.HandleFunc("GET /setup", s.servePage("setup.html"))
 	if ps != nil {

@@ -77,6 +77,7 @@ interface Info {
   calendar: { links: CalendarLink[] };
   departures?: { stop: string; walk: number };
   home: { url: string; tokenSet: boolean; entities: string[] };
+  pihole?: { url: string; passwordSet?: boolean; insecureTls: boolean; lists: boolean };
   system: { autoUpdate: boolean; cooling?: boolean; soundFollows?: boolean; spotifySpeaker?: boolean; airplaySpeaker?: boolean; speakerName?: string; resolution?: string; idleOffMinutes?: number; bluetoothOff?: boolean; games?: boolean; gamesPage?: boolean; gamesOnController?: boolean };
   hiddenTiles?: string[];
   lock: { set: boolean };
@@ -225,6 +226,7 @@ function readForm() {
     calendar: { links: calendars.map((l) => (l.url ? { url: l.url } : { key: l.key })) },
     departures: { stop: val("dep-stop").trim(), walk: Number(val("dep-walk")) || 0 },
     home: { url: val("h-url").trim(), token: val("h-token").trim(), entities: homeTiles },
+    pihole: { url: val("ph-url").trim(), password: val("ph-pass"), insecureTls: $<HTMLInputElement>("ph-tls").checked, lists: $<HTMLInputElement>("ph-lists").checked },
     hiddenTiles: ownTiles.filter((b) => !b.checked).map((b) => b.dataset.tile ?? ""),
     system: {
       autoUpdate: $<HTMLInputElement>("sys-auto").checked,
@@ -368,6 +370,12 @@ function fill(i: Info) {
   token.value = "";
   token.placeholder = i.home.tokenSet ? "Saved. Leave empty to keep it" : "";
   homeTiles = [...i.home.entities];
+  $<HTMLInputElement>("ph-url").value = i.pihole?.url ?? "";
+  const phPass = $<HTMLInputElement>("ph-pass");
+  phPass.value = "";
+  phPass.placeholder = i.pihole?.passwordSet ? "Saved. Leave empty to keep it" : "";
+  $<HTMLInputElement>("ph-tls").checked = !!i.pihole?.insecureTls;
+  $<HTMLInputElement>("ph-lists").checked = i.pihole?.lists ?? true;
   renderHomeTiles();
   $<HTMLInputElement>("sys-auto").checked = i.system.autoUpdate;
   $<HTMLInputElement>("sys-cool").checked = i.system.cooling ?? true;
@@ -1216,6 +1224,19 @@ $("s-test").addEventListener("click", async () => {
   }
 });
 
+$("ph-test").addEventListener("click", async () => {
+  const out = $("ph-result");
+  setResult(out, "Connecting to the Pi-hole…");
+  try {
+    const res = await send("POST", "/api/settings/test-pihole", readForm().pihole);
+    if (!res.ok) return setResult(out, (await res.text()).trim(), "error");
+    const a: { queries: number; percent: number; blocking: string } = await res.json();
+    setResult(out, t("Connected: {queries} queries in the last 24 hours, {percent} % of them blocked.", { queries: a.queries.toLocaleString(), percent: a.percent.toFixed(1) }), "ok");
+  } catch {
+    setResult(out, "The Pi did not answer.", "error");
+  }
+});
+
 $("i-test").addEventListener("click", async () => {
   const out = $("i-result");
   setResult(out, "Connecting to the server…");
@@ -1278,7 +1299,7 @@ saveBtn.addEventListener("click", async () => {
   }
 });
 
-for (const id of ["w-location", "w-units", "w-radar", "p-source", "s-url", "s-user", "s-pass", "s-tls", "s-quality", "i-url", "i-key", "i-tls", "i-quality", "sh-host", "sh-name", "sh-folder", "sh-user", "sh-pass", "p-interval", "p-motion", "p-pairs", "p-today", "p-videos", "p-map", "n-start", "n-end", "h-url", "h-token", "sys-auto", "tv-idle", "bt-off", "p-odd", "p-art", "sys-resolution", "sys-cool", "snd-follow", "spk-spotify", "spk-airplay", "spk-name", "dep-stop", "dep-walk", "sys-games", "sys-games-page", "sys-games-pad", "v-source", "v-folders", "l-pin", "wf-name", "wf-pass", "wf-open", "wf-hidden", "d-language", "d-position", "d-size", "d-style", "d-dim", "d-caption", "d-weather", "d-lock", "d-background", "d-performance", "d-tiles", "d-processor", "d-fps", "d-sounds"]) {
+for (const id of ["w-location", "w-units", "w-radar", "p-source", "s-url", "s-user", "s-pass", "s-tls", "s-quality", "i-url", "i-key", "i-tls", "i-quality", "sh-host", "sh-name", "sh-folder", "sh-user", "sh-pass", "p-interval", "p-motion", "p-pairs", "p-today", "p-videos", "p-map", "n-start", "n-end", "h-url", "h-token", "ph-url", "ph-pass", "ph-tls", "ph-lists", "sys-auto", "tv-idle", "bt-off", "p-odd", "p-art", "sys-resolution", "sys-cool", "snd-follow", "spk-spotify", "spk-airplay", "spk-name", "dep-stop", "dep-walk", "sys-games", "sys-games-page", "sys-games-pad", "v-source", "v-folders", "l-pin", "wf-name", "wf-pass", "wf-open", "wf-hidden", "d-language", "d-position", "d-size", "d-style", "d-dim", "d-caption", "d-weather", "d-lock", "d-background", "d-performance", "d-tiles", "d-processor", "d-fps", "d-sounds"]) {
   $(id).addEventListener("input", refresh);
   $(id).addEventListener("change", refresh);
 }

@@ -28,6 +28,7 @@ in the [README](https://github.com/DarioRomano/PiDash#readme).
 | [Apps](Apps) | YouTube, Netflix, Spotify and the others; your own websites and programs |
 | [Games and videos](Games-and-videos) | Games from your PC and emulators; films from the Pi or the NAS |
 | [Music and sound](Music-and-sound) | Radio, what is playing, the Pi as a speaker for phones, Bluetooth |
+| [Pi-hole](Pi-hole) | The ad blocker's day on the TV, and pausing it |
 | [TV and remote](TV-and-remote) | Switching the TV on and off, other devices on the TV, game controllers |
 | [Performance and status](Performance-and-status) | What a Pi can do at 4K, keeping it cool, the status page |
 

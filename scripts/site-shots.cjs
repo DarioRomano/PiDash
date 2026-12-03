@@ -39,6 +39,9 @@ clock_position = "bottom-left"
 source = "folder"
 folders = ["${FILMS}"]
 
+[pihole]
+url = "http://127.0.0.1:1"
+
 [photos]
 source = "folder"
 motion = "off"
@@ -122,6 +125,14 @@ async function shot(page, name) {
     await remote.press("select");
     await page.waitForTimeout(2600);
     await shot(page, "status");
+    await remote.press("back");
+
+    // The Pi-hole's page (development mode's pretend Pi-hole).
+    await remote.press("select");
+    await focusTile("Pi-hole");
+    await remote.press("select");
+    await page.waitForSelector("#pihole.open .ph-bars");
+    await shot(page, "pihole");
     await remote.press("back");
 
     // The Videos page, with one film begun: it was started, and the player

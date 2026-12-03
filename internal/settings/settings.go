@@ -51,6 +51,8 @@ type File struct {
 	Videos *Videos `json:"videos,omitempty"`
 	// Departures is the stop whose next departures are shown.
 	Departures *Departures `json:"departures,omitempty"`
+	// Pihole is the Pi-hole whose day the TV shows.
+	Pihole *Pihole `json:"pihole,omitempty"`
 	// TVInputs are the other devices on the TV that have a tile.
 	TVInputs *[]config.TVInput `json:"tvInputs,omitempty"`
 	// NASTrust is the token by which a NAS with 2-step verification knows
@@ -92,6 +94,18 @@ type Wifi struct {
 	Open bool `json:"open,omitempty"`
 	// PasswordSet is for the page.
 	PasswordSet bool `json:"passwordSet,omitempty"`
+}
+
+// Pihole is the connection to a Pi-hole. Like every password, this one is
+// write-only on the settings page: empty keeps the stored one, for the same
+// address only.
+type Pihole struct {
+	URL         string `json:"url"`
+	Password    string `json:"password,omitempty"`
+	PasswordSet bool   `json:"passwordSet,omitempty"`
+	InsecureTLS bool   `json:"insecureTls"`
+	// Lists shows the most blocked domains and the busiest devices.
+	Lists bool `json:"lists"`
 }
 
 // Departures settings: the stop, and the minutes it takes to walk there.
@@ -756,6 +770,9 @@ func applyPage(base config.Config, f File, installed []desktop.Entry) (config.Co
 	if d := f.Departures; d != nil {
 		cfg.Departures.Stop, cfg.Departures.Walk = strings.TrimSpace(d.Stop), d.Walk
 	}
+	if p := f.Pihole; p != nil {
+		cfg.Pihole = config.Pihole{URL: strings.TrimSpace(p.URL), Password: p.Password, InsecureTLS: p.InsecureTLS, HideLists: !p.Lists}
+	}
 	if f.TVInputs != nil {
 		cfg.TV.Inputs = append([]config.TVInput{}, *f.TVInputs...)
 	}
@@ -1007,6 +1024,7 @@ type View struct {
 	Videos   Videos      `json:"videos"`
 	// Departures is the stop of public transport, if one is set.
 	Departures Departures            `json:"departures"`
+	Pihole     Pihole                `json:"pihole"`
 	TVInputs   []config.TVInput      `json:"tvInputs"`
 	Radio      []config.RadioStation `json:"radio"`
 	Apps       []App                 `json:"apps"`
@@ -1113,13 +1131,15 @@ func (s *Store) View() View {
 			Performance: cfg.Display.Performance, BackgroundFPS: &cfg.Display.BackgroundFPS, Tiles: cfg.Display.Tiles, Processor: cfg.Display.Processor,
 			Caption: cfg.Display.Caption, WeatherDetail: cfg.Display.WeatherDetail, LockView: &cfg.Display.LockView,
 			Sounds: boolPtr(cfg.Display.Sounds)},
-		Calendar:    Calendar{Links: []Link{}},
-		Home:        Home{URL: cfg.Home.URL, TokenSet: cfg.Home.Token != "", Entities: append([]string{}, cfg.Home.Entities...)},
-		System:      System{AutoUpdate: cfg.Update.Auto, Cooling: boolPtr(cfg.System.CoolAbove > 0), SoundFollows: boolPtr(cfg.Sound.FollowBluetooth), SpotifySpeaker: boolPtr(cfg.Sound.SpotifyConnect), AirPlaySpeaker: boolPtr(cfg.Sound.AirPlay), SpeakerName: &cfg.Sound.SpeakerName, Resolution: cfg.Kiosk.Resolution, IdleOffMinutes: intPtr(int(cfg.TV.IdleOff.Duration / time.Minute)), BluetoothOff: boolPtr(cfg.Bluetooth.DisconnectWithTV), Games: boolPtr(cfg.Games.Moonlight || cfg.Games.RetroArch), GamesPage: boolPtr(cfg.Games.Page), GamesOnController: boolPtr(cfg.Games.OpenOnController)},
-		Lock:        Lock{Set: cfg.Remote.PIN != ""},
-		Wifi:        Wifi{Name: cfg.Wifi.Name, Hidden: cfg.Wifi.Hidden, PasswordSet: cfg.Wifi.Password != "", Open: cfg.Wifi.Name != "" && cfg.Wifi.Password == ""},
-		Videos:      Videos{Source: cfg.Videos.Source, Folders: append([]string{}, cfg.Videos.Folders...)},
-		Departures:  Departures{Stop: cfg.Departures.Stop, Walk: cfg.Departures.Walk},
+		Calendar:   Calendar{Links: []Link{}},
+		Home:       Home{URL: cfg.Home.URL, TokenSet: cfg.Home.Token != "", Entities: append([]string{}, cfg.Home.Entities...)},
+		System:     System{AutoUpdate: cfg.Update.Auto, Cooling: boolPtr(cfg.System.CoolAbove > 0), SoundFollows: boolPtr(cfg.Sound.FollowBluetooth), SpotifySpeaker: boolPtr(cfg.Sound.SpotifyConnect), AirPlaySpeaker: boolPtr(cfg.Sound.AirPlay), SpeakerName: &cfg.Sound.SpeakerName, Resolution: cfg.Kiosk.Resolution, IdleOffMinutes: intPtr(int(cfg.TV.IdleOff.Duration / time.Minute)), BluetoothOff: boolPtr(cfg.Bluetooth.DisconnectWithTV), Games: boolPtr(cfg.Games.Moonlight || cfg.Games.RetroArch), GamesPage: boolPtr(cfg.Games.Page), GamesOnController: boolPtr(cfg.Games.OpenOnController)},
+		Lock:       Lock{Set: cfg.Remote.PIN != ""},
+		Wifi:       Wifi{Name: cfg.Wifi.Name, Hidden: cfg.Wifi.Hidden, PasswordSet: cfg.Wifi.Password != "", Open: cfg.Wifi.Name != "" && cfg.Wifi.Password == ""},
+		Videos:     Videos{Source: cfg.Videos.Source, Folders: append([]string{}, cfg.Videos.Folders...)},
+		Departures: Departures{Stop: cfg.Departures.Stop, Walk: cfg.Departures.Walk},
+		Pihole: Pihole{URL: cfg.Pihole.URL, PasswordSet: cfg.Pihole.Password != "", InsecureTLS: cfg.Pihole.InsecureTLS,
+			Lists: !cfg.Pihole.HideLists},
 		TVInputs:    append([]config.TVInput{}, cfg.TV.Inputs...),
 		Radio:       append([]config.RadioStation{}, cfg.Radio...),
 		Apps:        []App{},
@@ -1170,7 +1190,7 @@ type Quick struct {
 }
 
 // OwnTiles are the tiles of PiDash's own that can be hidden.
-var OwnTiles = []string{"weather", "sound", "bluetooth", "sleep", "wifi", "status", "desktop", "power", "places", "videos", "trips", "quiz"}
+var OwnTiles = []string{"weather", "sound", "bluetooth", "sleep", "wifi", "status", "desktop", "power", "places", "videos", "trips", "quiz", "pihole"}
 
 // ArtMode reports whether paintings are showing in place of the photos.
 func (s *Store) ArtMode() bool {
@@ -1325,6 +1345,7 @@ type Update struct {
 	Radio      *[]config.RadioStation `json:"radio"`
 	Videos     *Videos                `json:"videos"`
 	Departures *Departures            `json:"departures"`
+	Pihole     *Pihole                `json:"pihole"`
 	TVInputs   *[]config.TVInput      `json:"tvInputs"`
 }
 
@@ -1411,6 +1432,25 @@ func (s *Store) SharePassword(host, username string) string {
 		return ""
 	}
 	return cfg.Photos.Share.Password
+}
+
+// piholeBase is a Pi-hole's address without the page of its web interface
+// that a browser shows ("/admin/index.lp").
+func piholeBase(address string) string {
+	if i := strings.Index(address, "/admin"); i > 0 {
+		return address[:i]
+	}
+	return address
+}
+
+// PiholePassword returns the stored Pi-hole password if it was stored for
+// the Pi-hole at address.
+func (s *Store) PiholePassword(address string) string {
+	cfg, err := s.Effective()
+	if err != nil || !sameAddress(piholeBase(address), piholeBase(cfg.Pihole.URL)) {
+		return ""
+	}
+	return cfg.Pihole.Password
 }
 
 // HomeToken returns the stored Home Assistant token if it was stored for
@@ -1533,6 +1573,19 @@ func (s *Store) Save(u Update) error {
 	if u.Departures != nil {
 		d := Departures{Stop: strings.TrimSpace(u.Departures.Stop), Walk: u.Departures.Walk}
 		next.Departures = &d
+	}
+	if p := u.Pihole; p != nil {
+		hole := Pihole{URL: strings.TrimSpace(p.URL), Password: p.Password, InsecureTLS: p.InsecureTLS, Lists: p.Lists}
+		// Left empty: the stored password, for the same Pi-hole only (see sameAddress).
+		if hole.Password == "" {
+			if cur, err := apply(s.base, s.file, s.installed()); err == nil && sameAddress(piholeBase(hole.URL), piholeBase(cur.Pihole.URL)) {
+				hole.Password = cur.Pihole.Password
+			}
+		}
+		if hole.URL == "" {
+			hole.Password = ""
+		}
+		next.Pihole = &hole
 	}
 	if v := u.Videos; v != nil {
 		videos := Videos{Source: v.Source, Folders: []string{}}

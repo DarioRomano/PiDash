@@ -2029,6 +2029,118 @@ test("a still photo costs nothing: no pictures are asked for, and the screen is 
   }
 });
 
+test("the Pi-hole's day on a page of its own: totals, the hours, what was blocked; OK pauses blocking", async () => {
+  const own = await startPiDash(APPS + '\n[pihole]\nurl = "http://127.0.0.1:1"\n');
+  try {
+    const { page, remote } = await ready(own.base);
+    await remote.press("select");
+    await focusTile(page, remote, "Pi-hole");
+    assert.match(await page.evaluate(() => document.querySelector(".tile.focused .tile-sub")?.textContent ?? ""), /^\d+ % blocked$/, "the tile says how much was blocked");
+    await remote.press("select");
+    await page.waitForSelector("#pihole.open .ph-bars");
+    const shown = () => page.evaluate(() => document.getElementById("pihole").innerText);
+    let text = await shown();
+    assert.match(text, /Blocking ads/);
+    assert.match(text, /Queries/);
+    assert.match(text, /Blocked share/);
+    assert.match(text, /googleads\.g\.doubleclick\.net/);
+    assert.match(text, /Living room TV/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll("#pihole .ph-bars g").length), 24, "an hour a bar");
+    assert.equal(await page.evaluate(() => document.querySelectorAll("#pihole .ph-legend .ph-key").length), 2, "a legend for the two kinds");
+
+    // OK: how long to pause. Five minutes.
+    await remote.press("select");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#menu.open .menu-label")].map((e) => e.textContent)), [
+      "Pause for 5 minutes",
+      "Pause for 30 minutes",
+      "Pause for an hour",
+      "Pause until switched on again",
+    ]);
+    await remote.press("select");
+    await page.waitForFunction(() => /Paused until/.test(document.getElementById("pihole").innerText));
+    assert.match(await page.evaluate(() => document.getElementById("toast").textContent), /paused for 5 minutes/);
+    // And on again.
+    await remote.press("select");
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#menu.open .menu-label")].map((e) => e.textContent)), ["Switch blocking on now"]);
+    await remote.press("select");
+    await page.waitForFunction(() => /Blocking ads/.test(document.getElementById("pihole").innerText));
+    // Back closes.
+    await remote.press("back");
+    assert.equal(await page.evaluate(() => document.getElementById("pihole").classList.contains("open")), false);
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
+test("the Pi-hole is set up in the settings, with a test, and its lists can be left out", async () => {
+  const own = await startPiDash(APPS);
+  const http = require("node:http");
+  const passwords = [];
+  const hole = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/api/auth" && req.method === "POST") {
+        const pw = JSON.parse(body || "{}").password;
+        passwords.push(pw);
+        if (pw !== "APP-PW") return res.writeHead(401).end('{"session":{"valid":false,"totp":false,"sid":null}}');
+        return res.end('{"session":{"valid":true,"totp":false,"sid":"s1"}}');
+      }
+      if (req.headers["x-ftl-sid"] !== "s1") return res.writeHead(401).end("{}");
+      if (req.url.startsWith("/api/stats/summary")) return res.end('{"queries":{"total":12345,"blocked":2469,"percent_blocked":20},"clients":{"active":4},"gravity":{"domains_being_blocked":99}}');
+      if (req.url.startsWith("/api/dns/blocking")) return res.end('{"blocking":"enabled","timer":null}');
+      if (req.url.startsWith("/api/history")) return res.end('{"history":[]}');
+      res.writeHead(404).end("{}");
+    });
+  });
+  await new Promise((r) => hole.listen(0, "127.0.0.1", r));
+  const address = `http://127.0.0.1:${hole.address().port}`;
+  try {
+    const page = await openPage(own.base, "/settings#home");
+    await page.waitForSelector("#main:not([hidden])");
+    assert.equal(await page.isChecked("#ph-lists"), true, "the lists are shown unless left out");
+    await page.fill("#ph-url", address + "/admin/");
+    await page.fill("#ph-pass", "wrong");
+    await page.click("#ph-test");
+    await page.waitForFunction(() => /does not accept the password/.test(document.getElementById("ph-result").textContent));
+    await page.fill("#ph-pass", "APP-PW");
+    await page.click("#ph-test");
+    await page.waitForFunction(() => /12,345 queries/.test(document.getElementById("ph-result").textContent));
+    await page.uncheck("#ph-lists");
+    await page.click("#save");
+    let view = {};
+    for (let i = 0; i < 50 && !view.pihole?.passwordSet; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      try {
+        view = await (await fetch(own.base + "/api/settings")).json();
+      } catch {
+        /* restarting */
+      }
+    }
+    assert.deepEqual(view.pihole, { url: address + "/admin/", passwordSet: true, insecureTls: false, lists: false });
+    assert.equal(JSON.stringify(view).includes("APP-PW"), false, "the password is not shown");
+    // Saved settings apply with a restart of the backend: then the TV offers the page.
+    let offered = false;
+    for (let i = 0; i < 50 && !offered; i++) {
+      try {
+        offered = (await (await fetch(own.base + "/api/config")).json()).pihole === true;
+      } catch {
+        /* restarting */
+      }
+      if (!offered) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.equal(offered, true, "the TV offers the page");
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    hole.close();
+    await own.stop();
+  }
+});
+
 test("a NAS account with 2-step verification: the settings ask for a code once, then PiDash is trusted", async () => {
   const own = await startPiDash(APPS);
   const http = require("node:http");
