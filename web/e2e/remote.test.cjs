@@ -2029,7 +2029,7 @@ test("a still photo costs nothing: no pictures are asked for, and the screen is 
   }
 });
 
-test("the Pi-hole's day on a page of its own: totals, the hours, what was blocked; OK pauses blocking", async () => {
+test("the Pi-hole's day on a page of its own; its state in large, and on-screen buttons to pause it", async () => {
   const own = await startPiDash(APPS + '\n[pihole]\nurl = "http://127.0.0.1:1"\n');
   try {
     const { page, remote } = await ready(own.base);
@@ -2039,31 +2039,42 @@ test("the Pi-hole's day on a page of its own: totals, the hours, what was blocke
     await remote.press("select");
     await page.waitForSelector("#pihole.open .ph-bars");
     const shown = () => page.evaluate(() => document.getElementById("pihole").innerText);
+    const blocking = async () => (await (await fetch(own.base + "/api/pihole")).json()).blocking;
+    const buttons = () => page.evaluate(() => [...document.querySelectorAll("#pihole .ph-button")].map((b) => (b.classList.contains("focused") ? "[" + b.textContent + "]" : b.textContent)));
     let text = await shown();
-    assert.match(text, /Blocking ads/);
-    assert.match(text, /Queries/);
+    assert.match(text, /Ads are blocked/);
     assert.match(text, /Blocked share/);
     assert.match(text, /googleads\.g\.doubleclick\.net/);
     assert.match(text, /Living room TV/);
     assert.equal(await page.evaluate(() => document.querySelectorAll("#pihole .ph-bars g").length), 24, "an hour a bar");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#pihole .ph-legend .ph-key").length), 2, "a legend for the two kinds");
+    assert.deepEqual(await buttons(), ["1 min", "5 min", "10 min", "30 min", "1 hour", "Until switched on"], "nothing is highlighted at first");
 
-    // OK: how long to pause. Five minutes.
+    // A stray OK pauses nothing: it only highlights the first button.
     await remote.press("select");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#menu.open .menu-label")].map((e) => e.textContent)), [
-      "Pause for 5 minutes",
-      "Pause for 30 minutes",
-      "Pause for an hour",
-      "Pause until switched on again",
-    ]);
+    assert.equal(await blocking(), "enabled");
+    assert.deepEqual((await buttons())[0], "[1 min]");
+    // To the right, and OK: five minutes.
+    await remote.press("right");
+    assert.deepEqual((await buttons())[1], "[5 min]");
     await remote.press("select");
-    await page.waitForFunction(() => /Paused until/.test(document.getElementById("pihole").innerText));
+    await page.waitForFunction(() => /ads get through/.test(document.getElementById("pihole").innerText));
+    assert.equal(await blocking(), "disabled");
     assert.match(await page.evaluate(() => document.getElementById("toast").textContent), /paused for 5 minutes/);
-    // And on again.
+    // It says when it comes back, and counts down.
+    const first = await page.evaluate(() => document.querySelector("#pihole .ph-small").textContent);
+    assert.match(first, /Back on at .* · 4:5\d left/);
+    await page.waitForTimeout(2100);
+    assert.notEqual(await page.evaluate(() => document.querySelector("#pihole .ph-small").textContent), first, "the time left counts down");
+    assert.equal(await page.evaluate(() => document.querySelector("#pihole .ph-control").classList.contains("ph-off")), true, "drawn as a warning");
+    assert.match(await page.evaluate(() => document.querySelector("#pihole .ph-big").textContent), /paused/, "in words, not colour alone");
+
+    // Switching it on is a button too.
+    assert.deepEqual(await buttons(), ["Switch blocking on now"]);
+    await remote.press("right");
     await remote.press("select");
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#menu.open .menu-label")].map((e) => e.textContent)), ["Switch blocking on now"]);
-    await remote.press("select");
-    await page.waitForFunction(() => /Blocking ads/.test(document.getElementById("pihole").innerText));
+    await page.waitForFunction(() => /Ads are blocked/.test(document.getElementById("pihole").innerText));
+    assert.equal(await blocking(), "enabled");
     // Back closes.
     await remote.press("back");
     assert.equal(await page.evaluate(() => document.getElementById("pihole").classList.contains("open")), false);

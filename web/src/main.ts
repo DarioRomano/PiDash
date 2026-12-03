@@ -359,7 +359,6 @@ let processorAs = "percent";
 
 const piholePage: PiholePage = new PiholePage(
   $("#pihole"),
-  menu,
   () => syncPanels(),
   () => rail.setItems(railItems()),
 );

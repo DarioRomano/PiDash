@@ -1180,16 +1180,32 @@ kbd {
   --ph-blocked: #e76624;
   z-index: 3;
 }
-.ph-page { display: flex; flex-direction: column; gap: 30px; min-height: 0; flex: 1; }
+.ph-page { display: flex; flex-direction: column; gap: 22px; min-height: 0; flex: 1; }
 .ph-head { display: flex; align-items: baseline; gap: 34px; }
 .ph-head h2 { margin-bottom: 0 !important; }
-.ph-state { display: flex; align-items: center; gap: 12px; font-size: 28px; color: var(--fg-dim); }
-.ph-dot { width: 16px; height: 16px; border-radius: 50%; background: #5ec27a; }
-.ph-off .ph-dot { background: #f0b429; }
-.ph-off { color: var(--fg); }
+/* Whether it blocks, large, in the colour of the state (with words, never
+   colour alone), and the buttons that change it. */
+.ph-control { display: flex; flex-direction: column; gap: 18px; padding: 22px 30px; border-radius: 24px; border: 3px solid; }
+.ph-control.ph-on { background: rgba(94, 194, 122, 0.1); border-color: rgba(94, 194, 122, 0.5); }
+.ph-control.ph-off { background: rgba(240, 180, 41, 0.16); border-color: #f0b429; }
+.ph-banner { display: flex; align-items: center; gap: 22px; }
+.ph-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #5ec27a; }
+.ph-off .ph-dot { background: #f0b429; box-shadow: 0 0 0 8px rgba(240, 180, 41, 0.25); }
+.ph-big { font-size: 42px; font-weight: 700; letter-spacing: -0.01em; }
+.ph-small { margin-top: 2px; font-size: 26px; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+.ph-off .ph-small { color: var(--fg); }
+.ph-buttons { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ph-row-label { font-size: 26px; color: var(--fg-dim); margin-right: 6px; }
+.ph-button {
+  font: inherit; font-size: 27px; font-weight: 600; color: var(--fg); cursor: pointer;
+  padding: 12px 26px; border-radius: 16px; border: 3px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06);
+  transition: transform 0.15s ease;
+}
+.ph-button.focused { border-color: var(--fg); background: rgba(255, 255, 255, 0.18); transform: scale(1.06); }
+.ph-button.ph-wide { font-size: 32px; padding: 16px 44px; }
 .ph-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
-.ph-stat { padding: 22px 28px; border-radius: 22px; background: rgba(255, 255, 255, 0.05); }
-.ph-value { font-size: 58px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ph-stat { padding: 16px 26px; border-radius: 22px; background: rgba(255, 255, 255, 0.05); }
+.ph-value { font-size: 48px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .ph-label { margin-top: 4px; font-size: 25px; color: var(--fg-dim); }
 .ph-sub { margin-top: 2px; font-size: 21px; color: var(--fg-dim); opacity: 0.8; }
 .ph-chart-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
@@ -1206,7 +1222,7 @@ kbd {
 .ph-bars .ph-base { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.5; }
 .ph-bars .ph-axis { fill: var(--fg-dim); font-size: 20px; font-variant-numeric: tabular-nums; }
 .ph-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; min-height: 0; }
-.ph-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 110px; align-items: center; gap: 20px; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 24px; }
+.ph-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 110px; align-items: center; gap: 20px; padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 24px; }
 .ph-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-share { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
 .ph-share i { display: block; height: 100%; border-radius: 5px; background: rgba(255, 255, 255, 0.45); }

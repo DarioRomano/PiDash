@@ -38,17 +38,22 @@ hide_lists = false
 **Pi-hole** in the app row says on its tile how much of the day was
 blocked; OK opens the page:
 
-- Whether it blocks right now, or is paused, and until when.
+- At the top, large: **Ads are blocked**, on green; or **Blocking is paused:
+  ads get through**, on amber, with when it comes back on and the time left,
+  counting down.
 - The last 24 hours: queries, how many were blocked and what share, the
   devices that asked, and how many domains its block lists hold.
 - The same 24 hours hour by hour: allowed queries in blue, blocked ones in
   orange on top.
 - What was blocked most, and which devices asked most (unless left out).
 
-**OK** pauses blocking for 5 minutes, 30 minutes, an hour, or until it is
-switched on again; once paused, **OK** switches it on again. A website that
-does not work with the adverts left out can be tried that way, and Pi-hole
-switches itself back on when the time is up. **Back** closes the page.
+**Pausing is a button on the screen**, not just OK: under the state, **Pause
+for** 1, 5, 10 or 30 minutes, 1 hour, or until switched on again. ◀ ▶ move
+to one and **OK** presses it. Nothing is highlighted when the page opens, so
+an OK pressed by habit pauses nothing. While it is paused there is one
+button, **Switch blocking on now**. A website that does not work with the
+adverts left out can be tried that way, and Pi-hole switches itself back on
+when the time is up. **Back** closes the page.
 
 The page asks Pi-hole again every ten seconds while it is open. PiDash keeps
 one session with Pi-hole and ends it when it stops, as Pi-hole has room for

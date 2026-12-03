@@ -3,7 +3,6 @@
 // blocking, to pause for a while and switch on again. It is the Pi-hole's
 // own web interface in short, readable from the sofa.
 import { t } from "./i18n";
-import type { Menu } from "./menu";
 import { postJSON, sayRefusal, toast, UNREACHABLE } from "./notify";
 import { play } from "./sfx";
 import type { Action } from "./types";
@@ -44,6 +43,16 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 // How often the page asks again while it is open.
 const REFRESH_MS = 10_000;
 
+/** The pauses on offer, in minutes; 0 is until switched on again. */
+const PAUSES = [1, 5, 10, 30, 60, 0];
+
+/** A pause's button, in words. */
+function pauseLabel(minutes: number): string {
+  if (minutes === 0) return t("Until switched on");
+  if (minutes === 60) return t("1 hour");
+  return t("{n} min", { n: minutes });
+}
+
 /** A round number at or above n, for the top of the chart's scale, close enough that the bars use the height. */
 export function niceCeiling(n: number): number {
   if (n <= 0) return 1;
@@ -71,10 +80,14 @@ export class PiholePage {
   private timer = 0;
   private hour24 = true;
   private locale: string | undefined;
+  /** The button that is highlighted, -1 for none: OK alone changes nothing. */
+  private at = -1;
+  private buttons: { el: HTMLButtonElement; run: () => void }[] = [];
+  private countdown = 0;
+  private busy = false;
 
   constructor(
     private root: HTMLElement,
-    private menu: Menu,
     private onToggle: (open: boolean) => void,
     /** What the tile says has changed: the app row is to be drawn anew. */
     private onChange: () => void,
@@ -98,7 +111,7 @@ export class PiholePage {
   get sub(): string | undefined {
     const o = this.last;
     if (!o) return undefined;
-    if (o.blocking !== "enabled") return t("blocking paused");
+    if (o.blocking !== "enabled") return t("paused: ads get through");
     return t("{n} % blocked", { n: o.percent.toFixed(o.percent < 10 ? 1 : 0) });
   }
 
@@ -126,6 +139,7 @@ export class PiholePage {
     this.root.classList.add("open");
     this.root.setAttribute("aria-hidden", "false");
     this.onToggle(true);
+    this.at = -1;
     if (this.last) this.render(this.last);
     else this.root.replaceChildren(el("h2", "", "Pi-hole"), el("p", "grid-note", t("Loading…")));
     void this.refresh();
@@ -135,6 +149,7 @@ export class PiholePage {
     if (!this.opened) return;
     this.opened = false;
     window.clearTimeout(this.timer);
+    window.clearInterval(this.countdown);
     this.root.classList.remove("open");
     this.root.setAttribute("aria-hidden", "true");
     this.onToggle(false);
@@ -143,7 +158,7 @@ export class PiholePage {
   private async refresh() {
     window.clearTimeout(this.timer);
     if (!this.opened) return;
-    if ((await this.look()) && this.opened && this.last && !this.menu.isOpen) this.render(this.last);
+    if ((await this.look()) && this.opened && this.last && !this.busy) this.render(this.last);
     if (this.opened) this.timer = window.setTimeout(() => void this.refresh(), REFRESH_MS);
   }
 
@@ -155,15 +170,45 @@ export class PiholePage {
         play("back");
         this.close();
         break;
+      case "left":
+      case "right": {
+        // The buttons: the first press highlights one, the next ones move.
+        if (this.buttons.length === 0) break;
+        const to = this.at < 0 ? (action === "right" ? 0 : this.buttons.length - 1) : this.at + (action === "right" ? 1 : -1);
+        if (to < 0 || to >= this.buttons.length) {
+          play("edge");
+          break;
+        }
+        play("move");
+        this.mark(to);
+        break;
+      }
+      case "down":
+      case "up":
+        if (this.at < 0 && this.buttons.length > 0) {
+          play("move");
+          this.mark(0);
+        } else play("edge");
+        break;
       case "select":
-      case "menu":
+        // Only a highlighted button does something: a stray OK pauses nothing.
+        if (this.at < 0 || !this.buttons[this.at]) {
+          play("edge");
+          if (this.buttons.length > 0) this.mark(0);
+          break;
+        }
         play("select");
-        this.switchMenu();
+        this.buttons[this.at].run();
         break;
       default:
         play("edge");
     }
     return true;
+  }
+
+  private mark(i: number) {
+    this.at = i;
+    this.buttons.forEach((b, j) => b.el.classList.toggle("focused", j === i));
   }
 
   private time(seconds: number) {
@@ -178,48 +223,86 @@ export class PiholePage {
     this.root.replaceChildren(el("h2", "", "Pi-hole"), el("p", "grid-note", text), el("div", "help-foot", t("Back closes")));
   }
 
-  /** Pausing and switching on, asked as a short list. */
-  private switchMenu() {
-    const o = this.last;
-    if (!o) return;
-    const on = o.blocking === "enabled";
-    const choices = on
-      ? [
-          { label: t("Pause for 5 minutes"), minutes: 5 },
-          { label: t("Pause for 30 minutes"), minutes: 30 },
-          { label: t("Pause for an hour"), minutes: 60 },
-          { label: t("Pause until switched on again"), minutes: 0 },
-        ]
-      : [{ label: t("Switch blocking on now"), minutes: -1 }];
-    this.menu.open(t("Ad blocking"), choices.map((c) => ({ label: c.label })), 0, async (i) => {
-      const c = choices[i];
-      try {
-        const res = await postJSON("/api/pihole/blocking", c.minutes < 0 ? { on: true } : { on: false, minutes: c.minutes });
-        if (!res.ok) return sayRefusal(res, 10000);
-        this.last = (await res.json()) as PiholeOverview;
-        this.onChange();
-        toast(c.minutes < 0 ? t("Ads are blocked again.") : c.minutes === 0 ? t("Blocking is paused until it is switched on again.") : t("Blocking is paused for {n} minutes.", { n: c.minutes }), 5000);
-        if (this.opened) this.render(this.last);
-      } catch {
-        toast(UNREACHABLE, 6000);
+  /** Pauses blocking for so many minutes (0: until switched on), or with -1 switches it on. */
+  private async set(minutes: number) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const res = await postJSON("/api/pihole/blocking", minutes < 0 ? { on: true } : { on: false, minutes });
+      if (!res.ok) {
+        await sayRefusal(res, 10000);
+        return;
       }
-    });
+      this.last = (await res.json()) as PiholeOverview;
+      this.onChange();
+      toast(minutes < 0 ? t("Ads are blocked again.") : minutes === 0 ? t("Blocking is paused until it is switched on again.") : t("Blocking is paused for {n} minutes.", { n: minutes }), 5000);
+    } catch {
+      toast(UNREACHABLE, 6000);
+    } finally {
+      this.busy = false;
+    }
+    this.at = -1;
+    if (this.opened && this.last) this.render(this.last);
+  }
+
+  /** How long a pause has left, as minutes and seconds. */
+  private left(until: number): string {
+    const s = Math.max(0, Math.round(until - Date.now() / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = String(s % 60).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  }
+
+  /** The state, large, and the buttons that change it. */
+  private control(o: PiholeOverview): HTMLElement {
+    const on = o.blocking === "enabled";
+    const box = el("section", `ph-control ${on ? "ph-on" : "ph-off"}`);
+    const banner = el("div", "ph-banner");
+    banner.append(el("span", "ph-dot"));
+    const words = el("div", "ph-words");
+    words.append(el("div", "ph-big", on ? t("Ads are blocked") : t("Blocking is paused: ads get through")));
+    const sub = el("div", "ph-small");
+    words.append(sub);
+    banner.append(words);
+    window.clearInterval(this.countdown);
+    if (on) sub.textContent = t("Pi-hole filters every device in the home.");
+    else if (o.until) {
+      const tick = () => {
+        sub.textContent = t("Back on at {time} · {left} left", { time: this.time(o.until!), left: this.left(o.until!) });
+        if (Date.now() / 1000 >= o.until!) void this.refresh();
+      };
+      tick();
+      this.countdown = window.setInterval(tick, 1000);
+    } else sub.textContent = o.blocking === "disabled" ? t("Until it is switched on again.") : t("Pi-hole says: {state}", { state: o.blocking });
+    box.append(banner);
+
+    const row = el("div", "ph-buttons");
+    this.buttons = [];
+    const add = (label: string, run: () => void, wide = false) => {
+      const b = el("button", `ph-button${wide ? " ph-wide" : ""}`, label);
+      b.type = "button";
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        run();
+      });
+      this.buttons.push({ el: b, run });
+      row.append(b);
+    };
+    if (on) {
+      row.append(el("span", "ph-row-label", t("Pause for")));
+      for (const minutes of PAUSES) add(pauseLabel(minutes), () => void this.set(minutes));
+    } else add(t("Switch blocking on now"), () => void this.set(-1), true);
+    box.append(row);
+    if (this.at >= this.buttons.length) this.at = -1;
+    if (this.at >= 0) this.mark(this.at);
+    return box;
   }
 
   private render(o: PiholeOverview) {
     const head = el("div", "ph-head");
     head.append(el("h2", "", "Pi-hole"));
-    const on = o.blocking === "enabled";
-    const state = el("div", `ph-state ${on ? "ph-on" : "ph-off"}`);
-    state.append(el("span", "ph-dot"));
-    state.append(
-      el(
-        "span",
-        "",
-        on ? t("Blocking ads") : o.until ? t("Paused until {time}", { time: this.time(o.until) }) : o.blocking === "disabled" ? t("Blocking is off") : t("Blocking: {state}", { state: o.blocking }),
-      ),
-    );
-    head.append(state);
+    const control = this.control(o);
 
     const stats = el("div", "ph-stats");
     const stat = (value: string, label: string, sub = "") => {
@@ -249,14 +332,14 @@ export class PiholePage {
     chart.append(title, this.bars(o));
 
     const page = el("div", "ph-page");
-    page.append(head, stats, chart);
+    page.append(head, control, stats, chart);
     if (o.topBlocked?.length || o.topDevices?.length) {
       const lists = el("div", "ph-lists");
       const list = (heading: string, rows: Count[]) => {
         const box = el("section", "ph-list");
         box.append(el("h3", "", heading));
         const top = Math.max(1, ...rows.map((r) => r.count));
-        for (const r of rows.slice(0, 6)) {
+        for (const r of rows.slice(0, 4)) {
           const row = el("div", "ph-row");
           const name = el("div", "ph-name", r.name);
           name.dataset.noTranslate = "";
@@ -273,14 +356,14 @@ export class PiholePage {
       if (o.topDevices?.length) list(t("Asking most"), o.topDevices);
       page.append(lists);
     }
-    page.append(el("div", "help-foot", on ? t("OK pauses blocking · Back closes") : t("OK switches blocking on · Back closes")));
+    page.append(el("div", "help-foot", t("◀ ▶ choose a button · OK presses it · Back closes")));
     this.root.replaceChildren(page);
   }
 
   /** The day as 24 bars: allowed queries below, blocked ones on top. */
   private bars(o: PiholeOverview): SVGSVGElement {
     const W = 1680;
-    const H = 260;
+    const H = 180;
     const left = 70; // room for the scale's numbers
     const bottom = 40; // room for the hours
     const top = 10;
