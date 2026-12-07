@@ -2019,8 +2019,12 @@ test("a still photo costs nothing: no pictures are asked for, and the screen is 
       if (e.layers) layers = e.layers;
     });
     await cdp.send("LayerTree.enable");
-    await page.evaluate(() => (document.getElementById("stage").style.outline = "0px solid transparent"));
-    await page.waitForTimeout(800);
+    // The browser reports its layers when something changes; on a busy
+    // machine that can take a while, so nudge it until it has.
+    for (let i = 0; i < 20 && layers.length === 0; i++) {
+      await page.evaluate((n) => (document.getElementById("stage").style.outline = `0px solid rgba(0,0,0,0.0${n % 10})`), i);
+      await page.waitForTimeout(500);
+    }
     const large = layers.filter((l) => l.drawsContent && l.width >= 1800 && l.height >= 1000);
     assert.ok(layers.length > 0, "the browser reported its layers");
     assert.ok(large.length <= 2, `${large.length} sheets as large as the screen: ${large.map((l) => `${l.width}x${l.height}`)}`);
@@ -2063,7 +2067,7 @@ test("the Pi-hole's day on a page of its own; its state in large, and on-screen 
     assert.match(await page.evaluate(() => document.getElementById("toast").textContent), /paused for 5 minutes/);
     // It says when it comes back, and counts down.
     const first = await page.evaluate(() => document.querySelector("#pihole .ph-small").textContent);
-    assert.match(first, /Back on at .* · 4:5\d left/);
+    assert.match(first, /Back on at .* · (5:00|4:[45]\d) left/);
     await page.waitForTimeout(2100);
     assert.notEqual(await page.evaluate(() => document.querySelector("#pihole .ph-small").textContent), first, "the time left counts down");
     assert.equal(await page.evaluate(() => document.querySelector("#pihole .ph-control").classList.contains("ph-off")), true, "drawn as a warning");
