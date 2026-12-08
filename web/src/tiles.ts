@@ -39,6 +39,12 @@ export const PIHOLE_ID = "__pihole";
 export const PIHOLE_GLYPH =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
   '<path d="M12 3 4.500 6v5.500c0 4.600 3.200 8.300 7.500 9.500 4.300-1.200 7.500-4.900 7.500-9.500V6z"/><path d="m8.800 12.200 2.200 2.200 4.300-4.600"/></svg>';
+export const HEARTH_ID = "__hearth";
+// A cat's head: Haku and Milo, and the household's game.
+export const HEARTH_GLYPH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M5 10.500 4.500 4l4.500 3.200a8.500 8.500 0 0 1 6 0L19.500 4 19 10.500c.700 1 1 2.100 1 3.300C20 17.800 16.400 20 12 20s-8-2.200-8-6.200c0-1.200.300-2.300 1-3.300z"/>' +
+  '<path d="M9 13h.010M15 13h.010M11 16c.600.500 1.400.500 2 0"/></svg>';
 export const STATUS_ID = "__status";
 export const STATUS_GLYPH =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
@@ -86,7 +92,7 @@ export const PLACES_GLYPH = svg('<path d="M9 4.500 3.500 6.500v13L9 17.500l6 2 5
 export const OWN_TILES: Record<string, string> = {
   [WEATHER_ID]: "weather", [SOUND_ID]: "sound", [BLUETOOTH_ID]: "bluetooth", [SLEEP_ID]: "sleep",
   [WIFI_ID]: "wifi", [STATUS_ID]: "status", [EXIT_ID]: "desktop", [POWER_ID]: "power",
-  [PLACES_ID]: "places", [VIDEOS_ID]: "videos", [TRIPS_ID]: "trips", [QUIZ_ID]: "quiz", [PIHOLE_ID]: "pihole",
+  [PLACES_ID]: "places", [VIDEOS_ID]: "videos", [TRIPS_ID]: "trips", [QUIZ_ID]: "quiz", [PIHOLE_ID]: "pihole", [HEARTH_ID]: "hearth",
 };
 export const SPEED_ID = "__photo-speed";
 export const SPEED_GLYPH =

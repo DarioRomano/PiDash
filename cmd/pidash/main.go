@@ -22,6 +22,7 @@ import (
 	"github.com/DarioRomano/PiDash/internal/config"
 	"github.com/DarioRomano/PiDash/internal/games"
 	"github.com/DarioRomano/PiDash/internal/hass"
+	"github.com/DarioRomano/PiDash/internal/hearth"
 	"github.com/DarioRomano/PiDash/internal/input"
 	"github.com/DarioRomano/PiDash/internal/kiosk"
 	"github.com/DarioRomano/PiDash/internal/logring"
@@ -578,7 +579,7 @@ func main() {
 		defer hole.Close(context.Background())
 	}
 	srv = server.New(cfg, log, static, server.Deps{
-		Pihole: hole,
+		Pihole: hole, Hearth: hearthOf(cfg, *mock),
 		Art:    artService(cfg, *mock, version, log),
 		Videos: films, PretendTV: pretendTV, Radar: rainRadar(cfg, *mock, version),
 		Kiosk: kioskControl, Apps: appManager, Photos: photoService,
@@ -984,6 +985,19 @@ func runCEC(command, cfgPath string) int {
 		return 1
 	}
 	return 0
+}
+
+// hearthOf returns the household's Hearth, or nil for none. In development
+// a pretend household stands in for any address.
+func hearthOf(cfg config.Config, mock bool) server.Hearth {
+	h := cfg.Hearth
+	switch {
+	case !h.Enabled():
+		return nil
+	case mock:
+		return &hearth.Mock{}
+	}
+	return hearth.New(hearth.Options{URL: h.URL, Key: h.Key})
 }
 
 // piholeOf returns the Pi-hole whose day the TV shows, or nil for none. In

@@ -40,6 +40,8 @@ type Config struct {
 	Departures Departures `toml:"departures"`
 	// Pihole is a Pi-hole whose day the TV shows.
 	Pihole Pihole `toml:"pihole"`
+	// Hearth is the household's Hearth server: its game, and the cats.
+	Hearth Hearth `toml:"hearth"`
 	// Home shows and switches devices of a Home Assistant installation.
 	Home Home `toml:"homeassistant"`
 	// Update controls automatic updates.
@@ -95,6 +97,24 @@ type Pihole struct {
 
 // Enabled reports whether a Pi-hole is set up.
 func (p Pihole) Enabled() bool { return p.URL != "" }
+
+// Hearth is the connection to a Hearth server (the household's shopping
+// lists and recipes), whose game the TV shows on a page of its own: the
+// week's quests, who did what, and how the cats Haku and Milo are doing.
+// Right answers in the photo quiz count towards the quests.
+type Hearth struct {
+	// URL is Hearth's address, as it is opened in a browser:
+	// "http://192.168.1.20:8090". Empty switches it off.
+	URL string `toml:"url"`
+	// Key is the key for a TV, made in Hearth on the Household page
+	// ("Show it on the TV"). It starts with "hd_".
+	Key string `toml:"key"`
+	// NoCats keeps Haku and Milo from wandering across the dashboard.
+	NoCats bool `toml:"no_cats"`
+}
+
+// Enabled reports whether a Hearth server is set up.
+func (h Hearth) Enabled() bool { return h.URL != "" && h.Key != "" }
 
 // Home is the connection to Home Assistant.
 type Home struct {
@@ -904,6 +924,14 @@ func (c *Config) Finish() error {
 			return fmt.Errorf("pihole.url must be the address of the Pi-hole, like http://127.0.0.1, got %q", u)
 		}
 	}
+	if u := strings.TrimSpace(c.Hearth.URL); u != "" {
+		if p, err := url.Parse(u); err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
+			return fmt.Errorf("hearth.url must be Hearth's address, like http://192.168.1.20:8090, got %q", u)
+		}
+	}
+	if k := c.Hearth.Key; k != "" && (!strings.HasPrefix(k, "hd_") || len(k) > 100 || strings.ContainsAny(k, " \r\n")) {
+		return fmt.Errorf("hearth.key must be the key Hearth shows for a TV, starting with hd_")
+	}
 	if name := c.Sound.SpeakerName; len(name) > 60 || strings.ContainsAny(name, "\r\n") {
 		return fmt.Errorf("sound.speaker_name must be one line of at most 60 characters")
 	}
@@ -1091,6 +1119,10 @@ type Client struct {
 	Radar bool `json:"radar"`
 	// Pihole is whether a Pi-hole is set up, whose page the app row offers.
 	Pihole bool `json:"pihole"`
+	// Hearth is whether a Hearth server is set up, whose game the app row
+	// offers; Cats whether Haku and Milo wander across the dashboard.
+	Hearth bool `json:"hearth"`
+	Cats   bool `json:"cats"`
 	// Art is whether paintings are offered in place of the photos, and
 	// ArtOn whether they are what is showing.
 	Art   bool `json:"art"`
@@ -1113,5 +1145,5 @@ func (c Config) ForClient() Client {
 	for _, in := range c.TV.Inputs {
 		inputs = append(inputs, in.Name)
 	}
-	return Client{TVInputs: inputs, Radar: c.Weather.Radar, Display: c.Display, Keys: c.Input.Keys, Radio: stations, GuestWifi: c.Wifi.Name, PhotoMap: c.Photos.Map, GamesPage: c.Games.Page, Videos: c.Videos.Source != "", Pihole: c.Pihole.Enabled()}
+	return Client{TVInputs: inputs, Radar: c.Weather.Radar, Display: c.Display, Keys: c.Input.Keys, Radio: stations, GuestWifi: c.Wifi.Name, PhotoMap: c.Photos.Map, GamesPage: c.Games.Page, Videos: c.Videos.Source != "", Pihole: c.Pihole.Enabled(), Hearth: c.Hearth.Enabled(), Cats: c.Hearth.Enabled() && !c.Hearth.NoCats}
 }
