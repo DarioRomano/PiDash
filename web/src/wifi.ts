@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { qrSvg } from "./qrcode";
 import type { Action } from "./types";
 
 /** What GET /api/wifi answers. */
@@ -71,30 +71,8 @@ export class WifiPanel {
     }
     if (!this.opened) return;
 
-    // The code as one drawing: a white sheet with a margin four squares
-    // wide, which a camera needs to find the code, and a dark square for
-    // every "1".
-    const n = net.code.length;
-    const quiet = 4;
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", `0 0 ${n + 2 * quiet} ${n + 2 * quiet}`);
-    svg.setAttribute("shape-rendering", "crispEdges");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", t("Code for joining the Wi-Fi"));
-    let path = "";
-    net.code.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) if (row[x] === "1") path += `M${x + quiet} ${y + quiet}h1v1h-1z`;
-    });
-    const sheet = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    sheet.setAttribute("width", "100%");
-    sheet.setAttribute("height", "100%");
-    sheet.setAttribute("fill", "#fff");
-    const dark = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    dark.setAttribute("d", path);
-    dark.setAttribute("fill", "#000");
-    svg.append(sheet, dark);
     const code = el("div", "wifi-code");
-    code.appendChild(svg);
+    code.appendChild(qrSvg(net.code, "Code for joining the Wi-Fi"));
 
     // Names and passwords are not for translating.
     const value = (text: string) => {

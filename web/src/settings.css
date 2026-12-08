@@ -126,3 +126,12 @@ body.setup { display: grid; place-items: center; min-height: 100vh; }
 #setup-steps li { width: 34px; height: 5px; border-radius: 3px; background: #232a3d; }
 #setup-steps li.on { background: var(--accent); }
 .setup-tips { margin: 4px 0 6px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; }
+
+/* Connecting Hearth with its app: a code on the TV to scan. */
+.hearth-pair { display: flex; flex-direction: column; gap: 12px; }
+.hearth-pair-box { display: flex; gap: 18px; align-items: center; }
+.hearth-pair-box[hidden] { display: none; }
+.hearth-pair-code:empty { display: none; }
+.hearth-pair-code { flex: 0 0 220px; width: 220px; height: 220px; border-radius: 14px; overflow: hidden; background: #fff; }
+.hearth-pair-code svg { display: block; width: 100%; height: 100%; }
+.hearth-pair-words { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; }
