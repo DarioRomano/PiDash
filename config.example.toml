@@ -153,6 +153,16 @@ password = ""        # best an app password (Pi-hole: Settings, Web interface / 
 insecure_tls = false # true for an https:// address with Pi-hole's own certificate
 hide_lists = false   # true leaves out the most blocked domains and the busiest devices
 
+# --- Hearth: the household's shopping lists and recipes, and its game ---------------
+# A page with the week's quests and how the cats Haku and Milo are doing; the
+# cats wander across the dashboard now and then, and right answers in the
+# photo quiz count towards the quests. The key is made in Hearth: Household,
+# Show it on the TV.
+[hearth]
+url = ""             # Hearth's address, like "http://192.168.1.20:8090"; empty: off
+key = ""             # the key for this TV, starting with hd_
+no_cats = false      # true keeps Haku and Milo off the dashboard
+
 # --- Sound ----------------------------------------------------------------------
 # The output and its volume are chosen under Settings, Sound.
 [sound]

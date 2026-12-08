@@ -284,6 +284,29 @@
         </p>
       </section>
 
+      <section class="card" data-group="home">
+        <h2>Hearth</h2>
+        <p class="hint">
+          The household's shopping lists and recipes on the NAS. Its game shows as a page on the TV (Haku &amp; Milo),
+          the cats wander across now and then, and right answers in the photo quiz count towards the week's quests.
+        </p>
+        <label class="field">
+          <span>Address of Hearth</span>
+          <input id="he-url" type="url" autocomplete="off" autocapitalize="off" placeholder="http://192.168.1.20:8090" />
+        </label>
+        <label class="field">
+          <span>Key for the TV</span>
+          <input id="he-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <label class="check"><input id="he-cats" type="checkbox" /><span>Let Haku and Milo wander across the dashboard</span></label>
+        <button id="he-test" type="button" class="secondary wide">Test connection</button>
+        <p id="he-result" class="result"></p>
+        <p class="hint">
+          The key is made in Hearth: Household, Show it on the TV, Connect a TV. Making a new one there disconnects this
+          TV until the new key is entered here.
+        </p>
+      </section>
+
       <section class="card" data-group="screen">
         <h2>Screen</h2>
         <label class="field">
@@ -510,6 +533,7 @@
         <label class="check"><input type="checkbox" class="own-tile" data-tile="quiz" /><span>Photo quiz</span></label>
         <label class="check"><input type="checkbox" class="own-tile" data-tile="wifi" /><span>Guest Wi-Fi</span></label>
         <label class="check"><input type="checkbox" class="own-tile" data-tile="pihole" /><span>Pi-hole</span></label>
+        <label class="check"><input type="checkbox" class="own-tile" data-tile="hearth" /><span>Haku &amp; Milo (Hearth)</span></label>
         <label class="check"><input type="checkbox" class="own-tile" data-tile="status" /><span>Status</span></label>
         <label class="check"><input type="checkbox" class="own-tile" data-tile="desktop" /><span>Desktop</span></label>
         <label class="check"><input type="checkbox" class="own-tile" data-tile="power" /><span>Power</span></label>

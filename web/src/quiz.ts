@@ -151,6 +151,8 @@ export class Quiz {
     if (i === q.right) {
       this.right++;
       play("select");
+      // Counts towards the household's quests, when Hearth is set up (hearth.ts).
+      window.dispatchEvent(new CustomEvent("pidash:quiz-right", { detail: q.kind === "year" ? "Which year was this?" : "Where was this?" }));
     } else play("edge");
     this.mark();
     this.timer = window.setTimeout(() => this.next(), SHOWN_MS);

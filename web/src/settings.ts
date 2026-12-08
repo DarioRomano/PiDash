@@ -78,6 +78,7 @@ interface Info {
   departures?: { stop: string; walk: number };
   home: { url: string; tokenSet: boolean; entities: string[] };
   pihole?: { url: string; passwordSet?: boolean; insecureTls: boolean; lists: boolean };
+  hearth?: { url: string; keySet?: boolean; cats: boolean };
   system: { autoUpdate: boolean; cooling?: boolean; soundFollows?: boolean; spotifySpeaker?: boolean; airplaySpeaker?: boolean; speakerName?: string; resolution?: string; idleOffMinutes?: number; bluetoothOff?: boolean; games?: boolean; gamesPage?: boolean; gamesOnController?: boolean };
   hiddenTiles?: string[];
   lock: { set: boolean };
@@ -227,6 +228,7 @@ function readForm() {
     departures: { stop: val("dep-stop").trim(), walk: Number(val("dep-walk")) || 0 },
     home: { url: val("h-url").trim(), token: val("h-token").trim(), entities: homeTiles },
     pihole: { url: val("ph-url").trim(), password: val("ph-pass"), insecureTls: $<HTMLInputElement>("ph-tls").checked, lists: $<HTMLInputElement>("ph-lists").checked },
+    hearth: { url: val("he-url").trim(), key: val("he-key").trim(), cats: $<HTMLInputElement>("he-cats").checked },
     hiddenTiles: ownTiles.filter((b) => !b.checked).map((b) => b.dataset.tile ?? ""),
     system: {
       autoUpdate: $<HTMLInputElement>("sys-auto").checked,
@@ -376,6 +378,11 @@ function fill(i: Info) {
   phPass.placeholder = i.pihole?.passwordSet ? "Saved. Leave empty to keep it" : "";
   $<HTMLInputElement>("ph-tls").checked = !!i.pihole?.insecureTls;
   $<HTMLInputElement>("ph-lists").checked = i.pihole?.lists ?? true;
+  $<HTMLInputElement>("he-url").value = i.hearth?.url ?? "";
+  const heKey = $<HTMLInputElement>("he-key");
+  heKey.value = "";
+  heKey.placeholder = i.hearth?.keySet ? "Saved. Leave empty to keep it" : "hd_…";
+  $<HTMLInputElement>("he-cats").checked = i.hearth?.cats ?? true;
   renderHomeTiles();
   $<HTMLInputElement>("sys-auto").checked = i.system.autoUpdate;
   $<HTMLInputElement>("sys-cool").checked = i.system.cooling ?? true;
@@ -1232,6 +1239,19 @@ $("ph-test").addEventListener("click", async () => {
     if (!res.ok) return setResult(out, (await res.text()).trim(), "error");
     const a: { queries: number; percent: number; blocking: string } = await res.json();
     setResult(out, t("Connected: {queries} queries in the last 24 hours, {percent} % of them blocked.", { queries: a.queries.toLocaleString(), percent: a.percent.toFixed(1) }), "ok");
+  } catch {
+    setResult(out, "The Pi did not answer.", "error");
+  }
+});
+
+$("he-test").addEventListener("click", async () => {
+  const out = $("he-result");
+  setResult(out, "Connecting to Hearth…");
+  try {
+    const res = await send("POST", "/api/settings/test-hearth", readForm().hearth);
+    if (!res.ok) return setResult(out, (await res.text()).trim(), "error");
+    const a: { household: string; quests: number } = await res.json();
+    setResult(out, t("Connected to {household}: {n} quests this week.", { household: a.household, n: a.quests }), "ok");
   } catch {
     setResult(out, "The Pi did not answer.", "error");
   }

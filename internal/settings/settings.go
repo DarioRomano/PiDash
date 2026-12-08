@@ -53,6 +53,8 @@ type File struct {
 	Departures *Departures `json:"departures,omitempty"`
 	// Pihole is the Pi-hole whose day the TV shows.
 	Pihole *Pihole `json:"pihole,omitempty"`
+	// Hearth is the household's Hearth server, whose game the TV shows.
+	Hearth *Hearth `json:"hearth,omitempty"`
 	// TVInputs are the other devices on the TV that have a tile.
 	TVInputs *[]config.TVInput `json:"tvInputs,omitempty"`
 	// NASTrust is the token by which a NAS with 2-step verification knows
@@ -106,6 +108,17 @@ type Pihole struct {
 	InsecureTLS bool   `json:"insecureTls"`
 	// Lists shows the most blocked domains and the busiest devices.
 	Lists bool `json:"lists"`
+}
+
+// Hearth is the connection to a Hearth server. The key is write-only on the
+// settings page, like a password: empty keeps the stored one, for the same
+// address only.
+type Hearth struct {
+	URL    string `json:"url"`
+	Key    string `json:"key,omitempty"`
+	KeySet bool   `json:"keySet,omitempty"`
+	// Cats lets Haku and Milo wander across the dashboard.
+	Cats bool `json:"cats"`
 }
 
 // Departures settings: the stop, and the minutes it takes to walk there.
@@ -773,6 +786,9 @@ func applyPage(base config.Config, f File, installed []desktop.Entry) (config.Co
 	if p := f.Pihole; p != nil {
 		cfg.Pihole = config.Pihole{URL: strings.TrimSpace(p.URL), Password: p.Password, InsecureTLS: p.InsecureTLS, HideLists: !p.Lists}
 	}
+	if h := f.Hearth; h != nil {
+		cfg.Hearth = config.Hearth{URL: strings.TrimSpace(h.URL), Key: strings.TrimSpace(h.Key), NoCats: !h.Cats}
+	}
 	if f.TVInputs != nil {
 		cfg.TV.Inputs = append([]config.TVInput{}, *f.TVInputs...)
 	}
@@ -1025,6 +1041,7 @@ type View struct {
 	// Departures is the stop of public transport, if one is set.
 	Departures Departures            `json:"departures"`
 	Pihole     Pihole                `json:"pihole"`
+	Hearth     Hearth                `json:"hearth"`
 	TVInputs   []config.TVInput      `json:"tvInputs"`
 	Radio      []config.RadioStation `json:"radio"`
 	Apps       []App                 `json:"apps"`
@@ -1140,6 +1157,7 @@ func (s *Store) View() View {
 		Departures: Departures{Stop: cfg.Departures.Stop, Walk: cfg.Departures.Walk},
 		Pihole: Pihole{URL: cfg.Pihole.URL, PasswordSet: cfg.Pihole.Password != "", InsecureTLS: cfg.Pihole.InsecureTLS,
 			Lists: !cfg.Pihole.HideLists},
+		Hearth:      Hearth{URL: cfg.Hearth.URL, KeySet: cfg.Hearth.Key != "", Cats: !cfg.Hearth.NoCats},
 		TVInputs:    append([]config.TVInput{}, cfg.TV.Inputs...),
 		Radio:       append([]config.RadioStation{}, cfg.Radio...),
 		Apps:        []App{},
@@ -1190,7 +1208,7 @@ type Quick struct {
 }
 
 // OwnTiles are the tiles of PiDash's own that can be hidden.
-var OwnTiles = []string{"weather", "sound", "bluetooth", "sleep", "wifi", "status", "desktop", "power", "places", "videos", "trips", "quiz", "pihole"}
+var OwnTiles = []string{"weather", "sound", "bluetooth", "sleep", "wifi", "status", "desktop", "power", "places", "videos", "trips", "quiz", "pihole", "hearth"}
 
 // ArtMode reports whether paintings are showing in place of the photos.
 func (s *Store) ArtMode() bool {
@@ -1346,6 +1364,7 @@ type Update struct {
 	Videos     *Videos                `json:"videos"`
 	Departures *Departures            `json:"departures"`
 	Pihole     *Pihole                `json:"pihole"`
+	Hearth     *Hearth                `json:"hearth"`
 	TVInputs   *[]config.TVInput      `json:"tvInputs"`
 }
 
@@ -1441,6 +1460,16 @@ func piholeBase(address string) string {
 		return address[:i]
 	}
 	return address
+}
+
+// HearthKey returns the stored Hearth key if it was stored for the same
+// address (the settings page's test sends an empty key to mean "the saved one").
+func (s *Store) HearthKey(address string) string {
+	cfg, err := apply(s.base, s.file, s.installed())
+	if err != nil || !sameAddress(address, cfg.Hearth.URL) {
+		return ""
+	}
+	return cfg.Hearth.Key
 }
 
 // PiholePassword returns the stored Pi-hole password if it was stored for
@@ -1586,6 +1615,19 @@ func (s *Store) Save(u Update) error {
 			hole.Password = ""
 		}
 		next.Pihole = &hole
+	}
+	if h := u.Hearth; h != nil {
+		home := Hearth{URL: strings.TrimSpace(h.URL), Key: strings.TrimSpace(h.Key), Cats: h.Cats}
+		// Left empty: the stored key, for the same Hearth only.
+		if home.Key == "" {
+			if cur, err := apply(s.base, s.file, s.installed()); err == nil && sameAddress(home.URL, cur.Hearth.URL) {
+				home.Key = cur.Hearth.Key
+			}
+		}
+		if home.URL == "" {
+			home.Key = ""
+		}
+		next.Hearth = &home
 	}
 	if v := u.Videos; v != nil {
 		videos := Videos{Source: v.Source, Folders: []string{}}

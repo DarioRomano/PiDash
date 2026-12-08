@@ -77,6 +77,8 @@ export interface ClientConfig {
   guest_wifi?: string;
   /** A Pi-hole is set up: its page is in the app row. */
   pihole?: boolean;
+  hearth?: boolean;
+  cats?: boolean;
 }
 
 export interface StateEntry<T = unknown> {

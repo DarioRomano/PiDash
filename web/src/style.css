@@ -54,7 +54,7 @@ html, body {
 }
 /* Pages that cover the screen move with the rest, so their background
    reaches a little past their edges. */
-#help, #status-panel, #wifi-panel, #photo-info, #whatsnew, #grid-page, #places, #quiz, #radar, #pihole { box-shadow: 0 0 0 24px rgba(12, 14, 20, 0.95); }
+#help, #status-panel, #wifi-panel, #photo-info, #whatsnew, #grid-page, #places, #quiz, #radar, #pihole, #hearth { box-shadow: 0 0 0 24px rgba(12, 14, 20, 0.95); }
 #weather-panel { box-shadow: 0 0 0 24px rgba(12, 14, 20, 0.93); }
 
 #backdrop {
@@ -1059,7 +1059,7 @@ kbd {
 
 /* --- A page of things to choose from: games, videos ------------------------------------ */
 
-#grid-page, #places, #quiz, #radar, #pihole {
+#grid-page, #places, #quiz, #radar, #pihole, #hearth {
   position: absolute;
   inset: 0;
   padding: 60px 110px 40px;
@@ -1071,8 +1071,8 @@ kbd {
   transition: opacity 0.25s ease, transform 0.3s ease;
   pointer-events: none;
 }
-#grid-page.open, #places.open, #quiz.open, #radar.open, #pihole.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
-#grid-page h2, #places h2, #quiz h2, #radar h2, #pihole h2 { font-size: 48px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#grid-page.open, #places.open, #quiz.open, #radar.open, #pihole.open, #hearth.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+#grid-page h2, #places h2, #quiz h2, #radar h2, #pihole h2, #hearth h2 { font-size: 48px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid-note { font-size: 28px; color: var(--fg-dim); max-width: 1300px; line-height: 1.35; }
 .grid {
   flex: 1;
@@ -1228,3 +1228,56 @@ kbd {
 .ph-share i { display: block; height: 100%; border-radius: 5px; background: rgba(255, 255, 255, 0.45); }
 .ph-count { text-align: right; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
 #pihole .help-foot { margin-top: auto; }
+
+/* --- Hearth: Haku & Milo's page, and the cats on the dashboard (hearth.ts) --- */
+#hearth { display: flex; flex-direction: column; }
+.hh-page { display: flex; flex-direction: column; gap: 26px; min-height: 0; flex: 1; }
+.hh-head { display: flex; align-items: baseline; gap: 30px; }
+.hh-head h2 { margin-bottom: 0 !important; }
+.hh-house { font-size: 30px; color: var(--fg-dim); }
+.hh-pets { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.hh-pet { display: flex; align-items: center; gap: 26px; padding: 20px 26px; border-radius: 24px; background: rgba(255, 255, 255, 0.06); }
+.hh-portrait { flex: none; image-rendering: pixelated; background: rgba(255, 255, 255, 0.05); border-radius: 18px; }
+.hh-pet-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hh-name { font-size: 40px; font-weight: 700; }
+.hh-line { font-size: 26px; line-height: 1.35; margin: 0; }
+.hh-small { font-size: 22px; color: var(--fg-dim); }
+.hh-bar { height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.hh-bar > span { display: block; height: 100%; border-radius: 6px; background: #f5b06a; }
+.hh-bar-thin { height: 8px; }
+.hh-bar-thin > span { background: #b7b1ff; }
+.hh-cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 34px; min-height: 0; }
+.hh-cols h3 { font-size: 30px; font-weight: 600; margin: 0 0 12px; }
+.hh-quests, .hh-people { display: flex; flex-direction: column; gap: 14px; }
+.hh-quest { display: flex; flex-direction: column; gap: 6px; padding: 14px 20px; border-radius: 18px; background: rgba(255, 255, 255, 0.05); }
+.hh-quest.done { background: rgba(245, 176, 106, 0.16); }
+.hh-quest.done .hh-bar > span { background: #f7c948; }
+.hh-qtitle { font-size: 28px; font-weight: 700; }
+.hh-person { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: baseline; }
+.hh-person .hh-bar { grid-column: 1 / -1; }
+.hh-pname strong { font-size: 28px; }
+.hh-points { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hh-lately-title { margin-top: 14px !important; }
+.hh-note { font-size: 22px; color: var(--fg-dim); margin: 0; }
+
+#cats { position: fixed; left: 0; right: 0; bottom: calc(var(--safe, 0px) + 18px); height: 220px; pointer-events: none; z-index: 30; display: none; }
+#cats.on { display: block; }
+#cats:not(.playing) { visibility: hidden; }
+.tv-cat-box { position: absolute; left: 0; bottom: 0; transform: translateX(-1000px); }
+.tv-cat { display: block; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+.tv-bubble {
+  position: absolute; bottom: 100%; left: 50%; translate: -50% -6px; white-space: nowrap; opacity: 0;
+  background: #fff; color: #222; font-size: 26px; font-weight: 700; padding: 6px 16px; border-radius: 16px; transition: opacity 0.2s;
+}
+.tv-bubble.shown { opacity: 1; }
+.tv-bowl {
+  position: absolute; bottom: 0; left: 18%; width: 120px; height: 40px; border-radius: 0 0 20px 20px; opacity: 0; transition: opacity 0.4s;
+  background: #c3a3ee; color: #2b1b24; font-size: 18px; font-weight: 800; text-align: center; line-height: 44px; box-shadow: inset 0 8px 0 #b97a46;
+}
+.tv-bowl.shown { opacity: 1; }
+.tv-cat-banner {
+  position: absolute; left: 50%; bottom: 190px; translate: -50% 0; opacity: 0; transition: opacity 0.4s;
+  background: rgba(12, 14, 20, 0.85); color: #fff; font-size: 34px; font-weight: 700; padding: 14px 30px; border-radius: 22px;
+}
+.tv-cat-banner.shown { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #cats { display: none !important; } }

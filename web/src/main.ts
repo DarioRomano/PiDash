@@ -35,6 +35,7 @@ import { Places } from "./places";
 import { openPowerMenu, QuickBluetooth } from "./quickmenus";
 import { Quiz } from "./quiz";
 import { PiholePage } from "./pihole";
+import { HearthPage, TVCats, quizRight } from "./hearth";
 import { Radar } from "./radar";
 import { Rail, type RailItem } from "./rail";
 import { fitToScreen, keepAwake, startPixelShift } from "./screen";
@@ -65,6 +66,8 @@ import {
   INPUT_GLYPH,
   INPUT_ID,
   OWN_TILES,
+  HEARTH_ID,
+  HEARTH_GLYPH,
   PLACES_GLYPH,
   PLACES_ID,
   QUIZ_GLYPH,
@@ -287,6 +290,7 @@ const help = new Help($("#help"), () => syncPanels());
 let guestWifi = "";
 let piholeSetUp = false;
 let piholeAsked = 0;
+let hearthSetUp = false;
 /** Only the dashboard is served (a container): there is no desktop behind it, and no machine to switch off. */
 let standalone = false;
 const wifiPanel: WifiPanel = new WifiPanel($("#wifi-panel"), () => syncPanels());
@@ -334,7 +338,7 @@ const photos: PhotoActions = new PhotoActions({
 
 /** Whatever covers the whole screen hides the clock, the weather and the rest. */
 function syncPanels() {
-  stage.classList.toggle("panel-open", weather.isOpen || help.isOpen || piholePage.isOpen || statusPanel.isOpen || wifiPanel.isOpen || photoInfo.isOpen || whatsNew.isOpen || gridPage.isOpen || places.isOpen || quiz.isOpen);
+  stage.classList.toggle("panel-open", weather.isOpen || help.isOpen || piholePage.isOpen || hearthPage.isOpen || statusPanel.isOpen || wifiPanel.isOpen || photoInfo.isOpen || whatsNew.isOpen || gridPage.isOpen || places.isOpen || quiz.isOpen);
 }
 
 // --- Short lists: Bluetooth, restarting ----------------------------------------------
@@ -362,6 +366,27 @@ const piholePage: PiholePage = new PiholePage(
   () => syncPanels(),
   () => rail.setItems(railItems()),
 );
+
+// --- Hearth: the household's game, and Haku and Milo --------------------------------
+
+const tvCats = new TVCats($("#cats"), () =>
+  night.now || appsStatus.running !== "" || stage.classList.contains("panel-open") || stage.classList.contains("rail-open") || document.visibilityState !== "visible",
+);
+const hearthPage: HearthPage = new HearthPage(
+  $("#hearth"),
+  () => syncPanels(),
+  () => rail.setItems(railItems()),
+  (q) => void tvCats.celebrate(t("Quest done: {title}! Treat for {who}.", { title: q.title, who: q.pets.map((p) => (p === "haku" ? "Haku" : "Milo")).join(" & ") })),
+);
+// News from home (a quest finished) is looked for every few minutes.
+window.setInterval(() => {
+  if (hearthSetUp && document.visibilityState === "visible") void hearthPage.look();
+}, 5 * 60_000);
+window.addEventListener("pidash:quiz-right", (e) => {
+  if (!hearthSetUp) return;
+  void quizRight((e as CustomEvent<string>).detail);
+  void tvCats.cheer(t("+2 for the quests!"));
+});
 
 const statusPanel: StatusPanel = new StatusPanel(
   $("#status-panel"),
@@ -699,6 +724,7 @@ function railItems(): RailItem[] {
   if (photosNow?.quiz) items.push({ id: QUIZ_ID, label: "Photo quiz", glyph: QUIZ_GLYPH, sub: t("which year, and where?") });
   if (guestWifi) items.push({ id: WIFI_ID, label: "Guest Wi-Fi", glyph: WIFI_GLYPH, sub: guestWifi });
   if (piholeSetUp) items.push({ id: PIHOLE_ID, label: "Pi-hole", glyph: PIHOLE_GLYPH, sub: piholePage.sub });
+  if (hearthSetUp) items.push({ id: HEARTH_ID, label: "Haku & Milo", glyph: HEARTH_GLYPH, sub: hearthPage.sub });
   items.push({ id: STATUS_ID, label: "Status", glyph: STATUS_GLYPH });
   items.push({ id: SETTINGS_ID, label: "Settings", glyph: GEAR_GLYPH, sub: update.version ? "Update available" : undefined, notice: !!update.version });
   if (!standalone) {
@@ -802,6 +828,11 @@ async function activateRailItem(item: RailItem) {
   if (item.id === PIHOLE_ID) {
     rail.close();
     piholePage.open();
+    return;
+  }
+  if (item.id === HEARTH_ID) {
+    rail.close();
+    hearthPage.open();
     return;
   }
   if (item.id === STATUS_ID) {
@@ -922,13 +953,16 @@ function applyConfig(cfg: ClientConfig) {
   const locale = d.locale || (d.language && d.language !== "en" ? d.language : "");
   clock.configure(d.clock_24h, locale);
   setSounds(d.sounds ?? true);
-  if ((cfg.guest_wifi ?? "") !== guestWifi || !!cfg.standalone !== standalone || !!cfg.pihole !== piholeSetUp) {
+  if ((cfg.guest_wifi ?? "") !== guestWifi || !!cfg.standalone !== standalone || !!cfg.pihole !== piholeSetUp || !!cfg.hearth !== hearthSetUp) {
     guestWifi = cfg.guest_wifi ?? "";
     standalone = !!cfg.standalone;
     piholeSetUp = !!cfg.pihole;
+    hearthSetUp = !!cfg.hearth;
     rail.setItems(railItems());
     if (piholeSetUp) void piholePage.look();
+    if (hearthSetUp) void hearthPage.look();
   }
+  tvCats.setEnabled(!!cfg.cats);
   stillBackground = d.background === "still";
   ambient.setStill(stillBackground || hot);
   let [calmMs, floor] = PACES[d.performance ?? ""] ?? PACES.balanced;
@@ -1109,6 +1143,7 @@ input.on((action, ev) => {
   if (quiz.handle(action)) return;
   if (radar.handle(action)) return;
   if (piholePage.handle(action)) return;
+  if (hearthPage.handle(action)) return;
   if (help.handle(action)) return play("back");
   if (wifiPanel.handle(action)) return play("back");
   if (photoInfo.handle(action)) return;
@@ -1282,7 +1317,7 @@ connect("/events", {
   onOpen: (what) => {
     if (what.page !== "games" || !gamesOnPage || games().length === 0 || appsStatus.running !== "" || gridShows === "games") return;
     night.wake();
-    for (const page of [menu, radar, piholePage, weather, statusPanel, wifiPanel, photoInfo, places, quiz, whatsNew, help, rail, photoBar]) page.close();
+    for (const page of [menu, radar, piholePage, hearthPage, weather, statusPanel, wifiPanel, photoInfo, places, quiz, whatsNew, help, rail, photoBar]) page.close();
     openGames();
   },
   onWaking: (pc) => toast(t("Waking {name}. This can take a minute.", { name: pc.name }), 60000),
