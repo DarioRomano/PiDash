@@ -419,6 +419,7 @@ ROWS = [
 ("{n} of {all} quests done", "{n} von {all} Aufgaben geschafft", "{n} quêtes sur {all} réussies", "{n} missioni su {all} completate"),
 ("nom.", "mampf.", "miam.", "gnam."),
 ("+2 for the quests!", "+2 für die Aufgaben!", "+2 pour les quêtes !", "+2 per le missioni!"),
+("up here!", "hier oben!", "ici en haut !", "quassù!"),
 ("hey! that's mine!", "hey! das ist meins!", "hé ! c’est à moi !", "ehi! è mio!"),
 ("Quest done: {title}! Treat for {who}.", "Aufgabe geschafft: {title}! Leckerli für {who}.", "Quête réussie : {title} ! Friandise pour {who}.", "Missione completata: {title}! Premio per {who}."),
 ("{n} treats so far", "bisher {n} Leckerli", "{n} friandises jusqu’ici", "{n} premi finora"),

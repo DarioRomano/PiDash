@@ -387,6 +387,8 @@ window.addEventListener("pidash:quiz-right", (e) => {
   void quizRight((e as CustomEvent<string>).detail);
   void tvCats.cheer(t("+2 for the quests!"));
 });
+// One of the cats' scenes, now (the end-to-end tests use it).
+window.addEventListener("pidash:cats", (e) => void tvCats.play((e as CustomEvent<string>).detail));
 
 const statusPanel: StatusPanel = new StatusPanel(
   $("#status-panel"),

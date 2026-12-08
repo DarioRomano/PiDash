@@ -1260,23 +1260,20 @@ kbd {
 .hh-lately-title { margin-top: 14px !important; }
 .hh-note { font-size: 22px; color: var(--fg-dim); margin: 0; }
 
-#cats { position: fixed; left: 0; right: 0; bottom: calc(var(--safe, 0px) + 18px); height: 220px; pointer-events: none; z-index: 30; display: none; }
+#cats { position: fixed; inset: 0; pointer-events: none; z-index: 30; display: none; overflow: hidden; }
 #cats.on { display: block; }
 #cats:not(.playing) { visibility: hidden; }
-.tv-cat-box { position: absolute; left: 0; bottom: 0; transform: translateX(-1000px); }
+/* Placed by hearth.ts, which keeps the cats off everything on the screen. */
+.tv-cat-box { position: absolute; left: 0; top: 0; transition: opacity 0.4s; }
+.tv-cat-box.away, #cats.shy .tv-cat-box { opacity: 0 !important; }
 .tv-cat { display: block; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
 .tv-bubble {
   position: absolute; bottom: 100%; left: 50%; translate: -50% -6px; white-space: nowrap; opacity: 0;
   background: #fff; color: #222; font-size: 26px; font-weight: 700; padding: 6px 16px; border-radius: 16px; transition: opacity 0.2s;
 }
 .tv-bubble.shown { opacity: 1; }
-.tv-bowl {
-  position: absolute; bottom: 0; left: 18%; width: 120px; height: 40px; border-radius: 0 0 20px 20px; opacity: 0; transition: opacity 0.4s;
-  background: #c3a3ee; color: #2b1b24; font-size: 18px; font-weight: 800; text-align: center; line-height: 44px; box-shadow: inset 0 8px 0 #b97a46;
-}
-.tv-bowl.shown { opacity: 1; }
 .tv-cat-banner {
-  position: absolute; left: 50%; bottom: 190px; translate: -50% 0; opacity: 0; transition: opacity 0.4s;
+  position: absolute; left: 50%; top: 0; translate: -50% 0; white-space: nowrap; opacity: 0; transition: opacity 0.4s;
   background: rgba(12, 14, 20, 0.85); color: #fff; font-size: 34px; font-weight: 700; padding: 14px 30px; border-radius: 22px;
 }
 .tv-cat-banner.shown { opacity: 1; }

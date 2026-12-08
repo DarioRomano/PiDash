@@ -510,6 +510,7 @@ const list: Record<string, string> = {
   "{n} of {all} quests done": "{n} missioni su {all} completate",
   "nom.": "gnam.",
   "+2 for the quests!": "+2 per le missioni!",
+  "up here!": "quassù!",
   "hey! that's mine!": "ehi! è mio!",
   "Quest done: {title}! Treat for {who}.": "Missione completata: {title}! Premio per {who}.",
   "{n} treats so far": "{n} premi finora",

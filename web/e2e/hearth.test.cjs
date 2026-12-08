@@ -75,6 +75,11 @@ test("Haku & Milo: a tile with the week's quests, a page with the cats, and the 
   await remote.press("select");
   await focusTile(page, remote, "Haku & Milo");
   await remote.press("select");
+  // The news waits until the page is closed, so it covers nothing.
+  await page.waitForSelector("#hearth.open .hh-quest");
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => document.querySelector(".tv-cat-banner.shown")), null, "no news over the page");
+  await remote.press("back");
   await page.waitForFunction(() => /Quest done: Couch quiz/.test(document.querySelector(".tv-cat-banner")?.textContent ?? ""), null, { timeout: 10000 });
   assert.deepEqual(page.problems, []);
 });
