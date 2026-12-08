@@ -25,7 +25,8 @@ It runs on a Raspberry Pi and is driven by the TV's own remote.
 - **Hearth and the cats**: with a Hearth household (shopping lists and
   recipes on the NAS) connected under Settings, a page shows the week's shared
   quests and who did what, the household's cats Haku and Milo wander across
-  the screen now and then, and right answers in the photo quiz count towards
+  the screen now and then (climbing onto the clock or curling up beside the
+  weather, but never covering anything), and right answers in the photo quiz count towards
   the quests.
 - **It looks after itself**: updates at night if you like, switches the TV
   off when nobody is there, dims in the evening, and shows only a clock at

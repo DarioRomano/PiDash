@@ -87,27 +87,243 @@ class Sprite {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
+// --- Where the cats may go -----------------------------------------------------------
+//
+// The cats never cover anything on the screen: the clock, the date, the
+// weather, a notice, a page. They walk along the bottom edge where it is
+// free, climb onto whatever is in the way and down the other side, and
+// settle only on top of something or right next to it. If something new
+// appears where a cat is, the cats slip away until the next scene.
+
+const SCALE = 3;
+const PAD = 10; // room kept clear around every piece of information, px
+const STEP = 16; // how finely spots along a surface are tried, px
+const JUMP = 0.9; // px per ms, up or down
+
+type Box = { l: number; t: number; r: number; b: number };
+type Pt = { x: number; y: number }; // x: the sprite's left; y: where its feet are
+const overlaps = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+const grow = (a: Box, d: number): Box => ({ l: a.l - d, t: a.t - d, r: a.r + d, b: a.b + d });
+
+/** The drawn pixels of both cats over every pose (facing either way): a cat is as big as it looks. */
+const shape = (() => {
+  let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (const name of ["haku", "milo"] as CatName[])
+    for (const pose of Object.keys(FRAMES) as Pose[])
+      for (let f = 0; f < FRAMES[pose]; f++) {
+        const px = drawCat(name, pose, f);
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < W; x++)
+            if (px[(y * W + x) * 4 + 3]) {
+              x0 = Math.min(x0, x, W - 1 - x);
+              x1 = Math.max(x1, x, W - 1 - x);
+              y0 = Math.min(y0, y);
+              y1 = Math.max(y1, y);
+            }
+      }
+  return { left: x0 * SCALE, right: (x1 + 1) * SCALE, top: y0 * SCALE, foot: (y1 + 1) * SCALE };
+})();
+
+/** Where a cat standing at p is drawn; with talk, also the speech bubble above it. */
+function catBox(p: Pt, talk = false): Box {
+  const box = { l: p.x + shape.left, r: p.x + shape.right, t: p.y - shape.foot + shape.top, b: p.y };
+  if (!talk) return box;
+  const mid = (box.l + box.r) / 2;
+  return { l: Math.min(box.l, mid - 180), r: Math.max(box.r, mid + 180), t: p.y - shape.foot - 64, b: box.b };
+}
+
+const measure = document.createElement("canvas").getContext("2d")!;
+
+/**
+ * Everything on screen that says something: the ink of each line of text
+ * (not its line box, so a cat can sit right on top of the clock's digits),
+ * pictures, icons and bars. The photo behind it all and the cats don't count.
+ */
+function infoOnScreen(): Box[] {
+  const out: Box[] = [];
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const onScreen = (r: DOMRect) => r.width >= 1 && r.height >= 1 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh;
+  const range = document.createRange();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      const e = n as Element;
+      if (e.matches("#backdrop, #dim, #cats, script, style, template")) return NodeFilter.FILTER_REJECT;
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const text = (n.textContent ?? "").trim();
+      const p = n.parentElement;
+      if (!text || !p) continue;
+      measure.font = getComputedStyle(p).font;
+      const m = measure.measureText(text);
+      const asc = m.fontBoundingBoxAscent, all = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (!onScreen(r)) continue;
+        const k = all > 0 ? r.height / all : 1;
+        const t = r.top + Math.max(0, asc - m.actualBoundingBoxAscent) * k;
+        const b = r.top + Math.min(all, asc + m.actualBoundingBoxDescent) * k;
+        out.push({ l: r.left, t, r: r.right, b: Math.max(b, t + 1) });
+      }
+      continue;
+    }
+    const e = n as Element;
+    if (e.matches("img, svg, canvas, video, progress, meter, input, button") && !e.parentElement?.closest("svg")) {
+      const r = e.getBoundingClientRect();
+      if (onScreen(r)) out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    }
+  }
+  return out;
+}
+
+/**
+ * The cats' map of the screen for one scene: every spot a cat fits without
+ * covering anything (along the bottom edge, or on top of something), and
+ * the ways between them: walking along, or a jump straight up or down
+ * beside whatever is in the way.
+ */
+class Ground {
+  readonly spots: (Pt & { floor: boolean; i: number })[] = [];
+  private links: { to: number; cost: number; via?: Pt }[][] = [];
+  readonly left: number;
+  readonly right: number;
+
+  constructor(private blocked: Box[], readonly floor: number, readonly width: number) {
+    this.left = -shape.right - 30;
+    this.right = width - shape.left + 30;
+    const cw = shape.right - shape.left;
+    const surfaces: { y: number; from: number; to: number; floor: boolean }[] = [{ y: floor, from: this.left, to: this.right, floor: true }];
+    for (const b of blocked) surfaces.push({ y: b.t, from: b.l - shape.left - cw * 0.3, to: b.r - shape.left - cw * 0.7, floor: false });
+    const runs: number[][] = [];
+    for (const s of surfaces) {
+      let run: number[] = [];
+      for (let x = s.from; x <= s.to + 0.1; x += STEP) {
+        const p = { x, y: s.y };
+        if (s.y - shape.foot + shape.top >= 0 && this.free(catBox(p))) {
+          run.push(this.spots.length);
+          this.spots.push({ ...p, floor: s.floor, i: this.spots.length });
+        } else if (run.length) {
+          runs.push(run);
+          run = [];
+        }
+      }
+      if (run.length) runs.push(run);
+    }
+    this.links = this.spots.map(() => []);
+    for (const run of runs)
+      for (let k = 1; k < run.length; k++) this.link(run[k - 1], run[k], STEP);
+    // Jumps start or end at the end of a stretch: next to whatever is in the way.
+    const ends = new Set(runs.flatMap((r) => [r[0], r[r.length - 1]]));
+    for (const a of ends)
+      for (const b of this.spots) {
+        const pa = this.spots[a];
+        if (pa.y === b.y || Math.abs(pa.x - b.x) > cw * 1.6 || Math.abs(pa.y - b.y) > 520) continue;
+        // Up: rise beside it, then step on. Down: step off, then drop.
+        for (const via of [{ x: pa.x, y: b.y }, { x: b.x, y: pa.y }]) {
+          if (this.clear(pa, via) && this.clear(via, b)) {
+            const cost = Math.abs(pa.x - b.x) + Math.abs(pa.y - b.y) + 150;
+            this.links[a].push({ to: b.i, cost, via });
+            this.links[b.i].push({ to: a, cost, via });
+            break;
+          }
+        }
+      }
+  }
+
+  private link(a: number, b: number, cost: number) {
+    this.links[a].push({ to: b, cost });
+    this.links[b].push({ to: a, cost });
+  }
+
+  free(box: Box) {
+    return !this.blocked.some((b) => overlaps(box, b));
+  }
+
+  /** Whether a cat can go straight from p to q without covering anything. */
+  clear(p: Pt, q: Pt) {
+    const n = Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 8);
+    for (let k = 0; k <= n; k++) if (!this.free(catBox({ x: p.x + ((q.x - p.x) * k) / n, y: p.y + ((q.y - p.y) * k) / n }))) return false;
+    return true;
+  }
+
+  /** The nearest spot to p, if p is on the map. */
+  near(p: Pt) {
+    let best: number | undefined, d = 24;
+    for (const s of this.spots) {
+      const e = Math.hypot(s.x - p.x, s.y - p.y);
+      if (e < d) [best, d] = [s.i, e];
+    }
+    return best;
+  }
+
+  /** The way from one spot to another, as corners to walk through; null if there is none. */
+  route(from: number, to: number): Pt[] | null {
+    const dist = this.spots.map(() => Infinity), prev = this.spots.map(() => -1), via: (Pt | undefined)[] = [];
+    const done = new Set<number>();
+    dist[from] = 0;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < dist.length; i++) if (!done.has(i) && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0) return null;
+      if (u === to) break;
+      done.add(u);
+      for (const l of this.links[u])
+        if (dist[u] + l.cost < dist[l.to]) {
+          dist[l.to] = dist[u] + l.cost;
+          prev[l.to] = u;
+          via[l.to] = l.via;
+        }
+    }
+    const pts: Pt[] = [];
+    for (let i = to; i !== from; i = prev[i]) {
+      pts.unshift(this.spots[i]);
+      if (via[i]) pts.unshift(via[i]!);
+    }
+    // Only the corners: drop the points along a straight stretch.
+    return pts.filter((p, k) => {
+      const a = k ? pts[k - 1] : this.spots[from], b = pts[k + 1];
+      return !b || !((a.y === p.y && p.y === b.y) || (a.x === p.x && p.x === b.x));
+    });
+  }
+
+  /** Spots where a cat may settle and say something: on top of things, or right beside them. */
+  rests(kind: "on" | "beside" | "open"): Pt[] {
+    return this.spots.filter((s) => {
+      const box = catBox(s, true);
+      if (box.l < 0 || box.r > this.width || box.t < 0 || !this.free(box)) return false;
+      if (kind === "on") return !s.floor;
+      if (kind === "open") return s.floor;
+      return !this.free(catBox({ x: s.x - 48, y: s.y })) || !this.free(catBox({ x: s.x + 48, y: s.y }));
+    });
+  }
+}
+
 /**
  * Haku and Milo on the dashboard. Every few minutes one of a few short
- * scenes plays along the bottom of the screen; never while a page is open,
- * an app runs, or at night.
+ * scenes plays; never while a page is open, an app runs, or at night.
  */
 export class TVCats {
-  private haku = new Sprite("haku", 3);
-  private milo = new Sprite("milo", 3);
-  private bowl = el("div", "tv-bowl", "MILO");
+  private haku = new Sprite("haku", SCALE);
+  private milo = new Sprite("milo", SCALE);
+  private at = new Map<Sprite, Pt>();
   private banner = el("div", "tv-cat-banner");
   private playing = false;
   private enabled = false;
   private timer = 0;
+  private guard = 0;
 
   constructor(private root: HTMLElement, private quiet: () => boolean) {
     for (const s of [this.milo, this.haku]) {
       const box = el("div", "tv-cat-box");
       box.append(el("div", "tv-bubble"), s.el);
       root.append(box);
+      this.place(s, { x: -1000, y: 0 }, "sit");
     }
-    root.append(this.bowl, this.banner);
+    root.append(this.banner);
   }
 
   private box(s: Sprite) {
@@ -133,121 +349,286 @@ export class TVCats {
     b.classList.toggle("shown", !!text);
   }
 
-  /** Moves a cat to x (px from the left) over ms, in a pose. */
-  private async go(s: Sprite, x: number, ms: number, pose: Pose) {
+  private moveBox(s: Sprite, p: Pt, ms: number, easing: string) {
     const box = this.box(s);
-    const from = parseFloat(box.dataset.x ?? "0");
-    s.face(x < from);
-    s.set(pose);
-    box.style.transition = `transform ${ms}ms linear`;
-    box.style.transform = `translateX(${x}px)`;
-    box.dataset.x = String(x);
-    await sleep(ms);
+    box.style.transition = ms ? `transform ${ms}ms ${easing}, opacity 0.4s` : "opacity 0.4s";
+    box.style.transform = `translate(${p.x}px, ${p.y - shape.foot}px)`;
+    this.at.set(s, p);
   }
 
-  private place(s: Sprite, x: number, pose: Pose) {
-    const box = this.box(s);
-    box.style.transition = "none";
-    box.style.transform = `translateX(${x}px)`;
-    box.dataset.x = String(x);
+  private place(s: Sprite, p: Pt, pose: Pose) {
+    this.moveBox(s, p, 0, "linear");
     s.set(pose);
+  }
+
+  /** Walks or runs a cat through the corners of a route; up and down are quick hops. */
+  private async go(s: Sprite, route: Pt[], pose: Pose, speed: number) {
+    for (const p of route) {
+      const from = this.at.get(s)!;
+      if (p.x === from.x && p.y === from.y) continue;
+      const up = p.y < from.y;
+      if (p.x !== from.x) s.face(p.x < from.x);
+      if (s.pose !== (p.y !== from.y ? "run" : pose)) s.set(p.y !== from.y ? "run" : pose);
+      const ms = p.y !== from.y ? Math.abs(p.y - from.y) / JUMP + 120 : Math.abs(p.x - from.x) / speed;
+      this.moveBox(s, p, ms, p.y === from.y ? "linear" : up ? "cubic-bezier(.2,.8,.4,1)" : "cubic-bezier(.6,0,.8,.4)");
+      await sleep(ms);
+    }
+  }
+
+  /** The screen as it is now, for one scene. */
+  private ground(extra: Box[] = []) {
+    const safe = parseFloat(getComputedStyle(this.root).getPropertyValue("--safe")) || 0;
+    const blocked = [...infoOnScreen(), ...extra].map((b) => grow(b, PAD));
+    return new Ground(blocked, window.innerHeight - safe - 18, window.innerWidth);
+  }
+
+  /**
+   * Takes a cat from where it is to a spot by a route that covers nothing.
+   * With no such route it fades out and back in there instead.
+   */
+  private async travel(g: Ground, s: Sprite, to: Pt, pose: Pose, speed: number) {
+    const a = g.near(this.at.get(s)!), b = g.near(to);
+    const route = a !== undefined && b !== undefined ? g.route(a, b) : null;
+    if (route) return this.go(s, route, pose, speed);
+    const box = this.box(s);
+    box.classList.add("away");
+    await sleep(400);
+    this.place(s, to, pose);
+    box.classList.remove("away");
+    await sleep(400);
+  }
+
+  /** In from one side, or the other if that way is blocked. */
+  private enter(g: Ground, s: Sprite, to: Pt, pose: Pose) {
+    const sides = [{ x: g.left, y: g.floor }, { x: g.right, y: g.floor }];
+    sides.sort((a, b) => Math.abs(a.x - to.x) - Math.abs(b.x - to.x));
+    const reach = (p: Pt) => {
+      const a = g.near(p), b = g.near(to);
+      return a !== undefined && b !== undefined && g.route(a, b) !== null;
+    };
+    this.place(s, sides.find(reach) ?? to, pose);
+  }
+
+  /** Off the nearer side it can reach. */
+  private leave(g: Ground, s: Sprite, pose: Pose, speed: number) {
+    const here = this.at.get(s)!;
+    const sides = [{ x: g.left, y: g.floor }, { x: g.right, y: g.floor }].sort((a, b) => Math.abs(a.x - here.x) - Math.abs(b.x - here.x));
+    const a = g.near(here);
+    const side = sides.find((p) => a !== undefined && g.route(a, g.near(p)!) !== null) ?? sides[0];
+    return this.travel(g, s, side, pose, speed);
+  }
+
+  /** While a scene plays: if something new shows up where a cat is, the cats slip away. */
+  private watch(on: boolean) {
+    window.clearInterval(this.guard);
+    this.root.classList.remove("shy");
+    if (!on) return;
+    this.guard = window.setInterval(() => {
+      const info = infoOnScreen();
+      const covered = [this.haku, this.milo].some((s) => {
+        const r = s.el.getBoundingClientRect();
+        const b = this.box(s).querySelector(".tv-bubble.shown")?.getBoundingClientRect();
+        const mine = [catBox({ x: r.left, y: r.top + shape.foot }), ...(b ? [{ l: b.left, t: b.top, r: b.right, b: b.bottom }] : [])];
+        return mine.some((m) => info.some((i) => overlaps(m, i)));
+      });
+      if (covered) this.root.classList.add("shy");
+    }, 500);
+  }
+
+  private start() {
+    this.playing = true;
+    this.root.classList.add("playing");
+    this.watch(true);
+  }
+
+  private end() {
+    this.say(this.haku, "");
+    this.say(this.milo, "");
+    this.place(this.haku, { x: -1000, y: 0 }, "sit");
+    this.place(this.milo, { x: -1000, y: 0 }, "sit");
+    this.watch(false);
+    this.playing = false;
+    this.root.classList.remove("playing");
   }
 
   private async scene(kind?: string) {
     if (!this.enabled) return;
     if (this.playing || (this.quiet() && !kind)) return this.schedule(60_000);
-    this.playing = true;
-    this.root.classList.add("playing");
-    const width = window.innerWidth;
-    const off = -W * 3 - 40;
-    const gone = width + 40;
+    this.start();
+    const g = this.ground();
+    const W3 = shape.right - shape.left;
     try {
-      switch (kind ?? pick(["zoom", "stroll", "chase", "theft"])) {
-        case "zoom":
-          this.place(this.milo, off, "run");
-          await this.go(this.milo, gone, 3500, "run");
+      switch (kind ?? pick(["zoom", "stroll", "chase", "theft", "climb", "cuddle"])) {
+        case "zoom": {
+          const [a, b] = pick([[g.left, g.right], [g.right, g.left]]);
+          this.place(this.milo, { x: a, y: g.floor }, "run");
+          await this.travel(g, this.milo, { x: b, y: g.floor }, "run", 0.66);
           break;
-        case "stroll":
-          this.place(this.haku, gone, "walk");
-          await this.go(this.haku, width * 0.44, 9000, "walk"); // the middle: between the clock and the weather
+        }
+        case "chase": {
+          const [a, b] = pick([[g.left, g.right], [g.right, g.left]]);
+          this.place(this.haku, { x: a, y: g.floor }, "run");
+          this.place(this.milo, { x: a, y: g.floor }, "run");
+          const haku = this.travel(g, this.haku, { x: b, y: g.floor }, "run", 0.55);
+          await sleep(700);
+          await this.travel(g, this.milo, { x: b, y: g.floor }, "run", 0.6);
+          await haku;
+          break;
+        }
+        case "stroll": {
+          // Haku finds something to lie on, or next to, and has a nap.
+          const near = [...g.rests("on"), ...g.rests("beside")];
+          const spot = pick(near.length ? near : g.rests("open")) as Pt | undefined;
+          if (!spot) break;
+          this.enter(g, this.haku, spot, "walk");
+          await this.travel(g, this.haku, spot, "walk", 0.12);
           this.haku.set("loaf");
           this.say(this.haku, pick(["…", "*slow blink*", "prrt."]));
-          await sleep(14_000);
+          await sleep(5000);
           this.say(this.haku, "");
-          await this.go(this.haku, gone, 9000, "walk");
+          this.haku.set("sleep");
+          await sleep(14_000);
+          this.haku.set("sit");
+          await sleep(1200);
+          await this.leave(g, this.haku, "walk", 0.12);
           break;
-        case "chase":
-          this.place(this.haku, off, "run");
-          this.place(this.milo, off - 260, "run");
-          void this.go(this.haku, gone, 4200, "run");
-          await this.go(this.milo, gone + 200, 4600, "run");
+        }
+        case "climb": {
+          // Milo gets up onto the clock, or the weather, to see everything.
+          const spot = pick(g.rests("on"));
+          if (!spot) break;
+          this.enter(g, this.milo, spot, "run");
+          await this.travel(g, this.milo, spot, "run", 0.5);
+          this.milo.set("sit");
+          this.say(this.milo, pick([t("up here!"), "mrrp?"]));
+          await sleep(4000);
+          this.say(this.milo, "");
+          this.milo.set("sleep");
+          await sleep(12_000);
+          await this.leave(g, this.milo, "run", 0.5);
           break;
+        }
+        case "cuddle": {
+          // Haku settles beside something; Milo comes and curls up next to him.
+          const pairs = g.rests("beside").concat(g.rests("on")).flatMap((h) =>
+            [h.x - W3 + 24, h.x + W3 - 24].map((x) => ({ h, m: { x, y: h.y } })).filter(({ m }) => {
+              const box = catBox(m);
+              return box.l >= 0 && box.r <= g.width && g.free(box);
+            }),
+          );
+          const pair = pick(pairs);
+          if (!pair) break;
+          this.enter(g, this.haku, pair.h, "walk");
+          await this.travel(g, this.haku, pair.h, "walk", 0.12);
+          this.haku.set("loaf");
+          this.enter(g, this.milo, pair.m, "run");
+          await this.travel(g, this.milo, pair.m, "run", 0.5);
+          this.milo.face(pair.m.x > pair.h.x);
+          this.milo.set("sleep");
+          this.say(this.milo, "♥");
+          await sleep(3000);
+          this.say(this.milo, "");
+          this.haku.set("sleep");
+          await sleep(16_000);
+          this.haku.set("sit");
+          this.milo.set("sit");
+          await sleep(1000);
+          await Promise.all([this.leave(g, this.milo, "run", 0.5), this.leave(g, this.haku, "walk", 0.12)]);
+          break;
+        }
         case "theft": {
-          this.bowl.classList.add("shown");
-          this.place(this.haku, gone, "walk");
-          await this.go(this.haku, width * 0.18 + 60, 10_000, "walk");
+          // Milo's bowl, somewhere free on the floor; Haku gets there first.
+          const spots = g.rests("open").filter((h) => {
+            const mb = catBox({ x: h.x + W3 + 30, y: h.y }, true);
+            return mb.r <= g.width && g.free(mb);
+          });
+          const h = pick(spots);
+          if (!h) break;
+          this.enter(g, this.haku, h, "walk");
+          await this.travel(g, this.haku, h, "walk", 0.12);
           this.haku.set("eat");
           this.say(this.haku, t("nom."));
           await sleep(5000);
-          this.place(this.milo, off, "run");
-          await this.go(this.milo, width * 0.18 + 60 + W * 3 + 30, 2500, "run");
+          const m = { x: h.x + W3 + 30, y: h.y };
+          this.enter(g, this.milo, m, "run");
+          await this.travel(g, this.milo, m, "run", 0.8);
           this.milo.set("sit");
           this.milo.face(true);
           this.say(this.milo, t("hey! that's mine!"));
           await sleep(4000);
           this.say(this.milo, "");
           this.say(this.haku, "");
-          void this.go(this.haku, off, 6000, "run");
-          await this.go(this.milo, off - 200, 6600, "run");
-          this.bowl.classList.remove("shown");
+          await Promise.all([this.leave(g, this.haku, "run", 0.4), this.leave(g, this.milo, "run", 0.45)]);
           break;
         }
       }
     } finally {
-      this.place(this.haku, -1000, "sit");
-      this.place(this.milo, -1000, "sit");
-      this.playing = false;
-      this.root.classList.remove("playing");
+      this.end();
       this.schedule(180_000 + Math.random() * 180_000);
     }
   }
 
-  /** Both cats parade across with news, e.g. a quest the household finished. */
-  async celebrate(text: string) {
-    if (!this.enabled || this.playing) return;
-    this.banner.textContent = text;
-    this.banner.classList.add("shown");
-    this.playing = true;
-    this.root.classList.add("playing");
-    const width = window.innerWidth;
-    this.place(this.milo, -W * 3 - 40, "run");
-    this.place(this.haku, -W * 3 * 2 - 120, "run");
-    this.say(this.milo, "♥ ♥ ♥");
-    void this.go(this.haku, width + 60, 7000, "run");
-    await this.go(this.milo, width + 260, 6600, "run");
-    this.say(this.milo, "");
-    this.banner.classList.remove("shown");
-    this.playing = false;
-    this.root.classList.remove("playing");
+  /** Waits until nothing is open on the screen (at most half an hour); false if it never is. */
+  private async calm() {
+    for (let i = 0; i < 900 && this.quiet(); i++) await sleep(2000);
+    return !this.quiet();
   }
 
-  /** Milo hops by to say well done (a right answer in the quiz). */
+  /**
+   * Both cats parade across with news, e.g. a quest the household finished.
+   * It waits until nothing is open, so neither the news nor the cats cover a page.
+   */
+  async celebrate(text: string) {
+    if (!this.enabled) return;
+    if (!(await this.calm()) || this.playing) return;
+    this.start();
+    try {
+      this.banner.textContent = text;
+      // The news goes where it covers nothing: low in the middle, or higher up.
+      const info = infoOnScreen().map((b) => grow(b, PAD));
+      const bw = this.banner.offsetWidth, bh = this.banner.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      const tops = [vh - 190 - bh, vh * 0.45, vh * 0.2, vh * 0.6];
+      const top = tops.find((y) => !info.some((b) => overlaps(b, { l: (vw - bw) / 2, r: (vw + bw) / 2, t: y, b: y + bh }))) ?? tops[0];
+      this.banner.style.top = `${top}px`;
+      this.banner.classList.add("shown");
+      const g = this.ground([{ l: (vw - bw) / 2, r: (vw + bw) / 2, t: top, b: top + bh }]);
+      this.place(this.milo, { x: g.left, y: g.floor }, "run");
+      this.place(this.haku, { x: g.left, y: g.floor }, "run");
+      const milo = this.travel(g, this.milo, { x: g.right, y: g.floor }, "run", 0.4);
+      await sleep(600);
+      const haku = this.travel(g, this.haku, { x: g.right, y: g.floor }, "run", 0.38);
+      this.say(this.milo, "♥ ♥ ♥");
+      await Promise.all([milo, haku]);
+    } finally {
+      this.banner.classList.remove("shown");
+      this.end();
+    }
+  }
+
+  /** Milo hops by to say well done (a right answer in the quiz), wherever there is room. */
   async cheer(text: string) {
     if (!this.enabled || this.playing) return;
-    this.playing = true;
-    this.root.classList.add("playing");
-    const width = window.innerWidth;
-    // He sits in the middle of the bottom edge, between the clock and the weather.
-    this.place(this.milo, width + 40, "run");
-    await this.go(this.milo, width * 0.46, 1400, "run");
-    this.milo.set("sit");
-    this.say(this.milo, text);
-    await sleep(2200);
-    this.say(this.milo, "");
-    await this.go(this.milo, width + 40, 1400, "run");
-    this.place(this.milo, -1000, "sit");
-    this.playing = false;
-    this.root.classList.remove("playing");
+    this.start();
+    try {
+      const g = this.ground();
+      const mid = window.innerWidth / 2;
+      const spot = g.rests("open").concat(g.rests("on")).sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid))[0];
+      if (!spot) return;
+      this.enter(g, this.milo, spot, "run");
+      await this.travel(g, this.milo, spot, "run", 1.2);
+      this.milo.set("sit");
+      this.say(this.milo, text);
+      await sleep(2200);
+      this.say(this.milo, "");
+      await this.leave(g, this.milo, "run", 1.2);
+    } finally {
+      this.end();
+    }
+  }
+
+  /** For the tests: plays one scene now. */
+  play(kind: string) {
+    return this.scene(kind);
   }
 }
 
