@@ -124,12 +124,12 @@ const shape = (() => {
   return { left: x0 * SCALE, right: (x1 + 1) * SCALE, top: y0 * SCALE, foot: (y1 + 1) * SCALE };
 })();
 
-/** Where a cat standing at p is drawn; with talk, also the speech bubble above it. */
-function catBox(p: Pt, talk = false): Box {
+/** Where a cat standing at p is drawn; with talk (a bubble's width), also its speech bubble. */
+function catBox(p: Pt, talk = 0): Box {
   const box = { l: p.x + shape.left, r: p.x + shape.right, t: p.y - shape.foot + shape.top, b: p.y };
   if (!talk) return box;
-  const mid = (box.l + box.r) / 2;
-  return { l: Math.min(box.l, mid - 180), r: Math.max(box.r, mid + 180), t: p.y - shape.foot - 64, b: box.b };
+  const mid = p.x + (W * SCALE) / 2; // the bubble is centred over the picture
+  return { l: Math.min(box.l, mid - talk / 2), r: Math.max(box.r, mid + talk / 2), t: p.y - shape.foot - 64, b: box.b };
 }
 
 const measure = document.createElement("canvas").getContext("2d")!;
@@ -291,9 +291,9 @@ class Ground {
   }
 
   /** Spots where a cat may settle and say something: on top of things, or right beside them. */
-  rests(kind: "on" | "beside" | "open"): Pt[] {
+  rests(kind: "on" | "beside" | "open", talk: number): Pt[] {
     return this.spots.filter((s) => {
-      const box = catBox(s, true);
+      const box = catBox(s, talk);
       if (box.l < 0 || box.r > this.width || box.t < 0 || !this.free(box)) return false;
       if (kind === "on") return !s.floor;
       if (kind === "open") return s.floor;
@@ -347,6 +347,19 @@ export class TVCats {
     const b = this.box(s).querySelector(".tv-bubble") as HTMLElement;
     b.textContent = text;
     b.classList.toggle("shown", !!text);
+  }
+
+  /** How wide a speech bubble gets for the widest of these lines, px. */
+  private talk(...lines: string[]) {
+    const b = this.box(this.haku).querySelector(".tv-bubble") as HTMLElement;
+    const was = b.textContent;
+    let w = 0;
+    for (const line of lines) {
+      b.textContent = line;
+      w = Math.max(w, b.offsetWidth);
+    }
+    b.textContent = was;
+    return w + 16;
   }
 
   private moveBox(s: Sprite, p: Pt, ms: number, easing: string) {
@@ -457,14 +470,15 @@ export class TVCats {
     this.start();
     const g = this.ground();
     const W3 = shape.right - shape.left;
+    // Scenes that need room somewhere and find none become a quick zoom past.
+    let roomy = true;
     try {
-      switch (kind ?? pick(["zoom", "stroll", "chase", "theft", "climb", "cuddle"])) {
-        case "zoom": {
-          const [a, b] = pick([[g.left, g.right], [g.right, g.left]]);
-          this.place(this.milo, { x: a, y: g.floor }, "run");
-          await this.travel(g, this.milo, { x: b, y: g.floor }, "run", 0.66);
+      kind ??= pick(["zoom", "stroll", "chase", "theft", "climb", "cuddle"]);
+      this.root.dataset.scene = kind;
+      switch (kind) {
+        case "zoom":
+          roomy = false;
           break;
-        }
         case "chase": {
           const [a, b] = pick([[g.left, g.right], [g.right, g.left]]);
           this.place(this.haku, { x: a, y: g.floor }, "run");
@@ -477,13 +491,18 @@ export class TVCats {
         }
         case "stroll": {
           // Haku finds something to lie on, or next to, and has a nap.
-          const near = [...g.rests("on"), ...g.rests("beside")];
-          const spot = pick(near.length ? near : g.rests("open")) as Pt | undefined;
-          if (!spot) break;
+          const lines = ["…", "*slow blink*", "prrt."];
+          const w = this.talk(...lines);
+          const near = [...g.rests("on", w), ...g.rests("beside", w)];
+          const spot = pick(near.length ? near : g.rests("open", w)) as Pt | undefined;
+          if (!spot) {
+            roomy = false;
+            break;
+          }
           this.enter(g, this.haku, spot, "walk");
           await this.travel(g, this.haku, spot, "walk", 0.12);
           this.haku.set("loaf");
-          this.say(this.haku, pick(["…", "*slow blink*", "prrt."]));
+          this.say(this.haku, pick(lines));
           await sleep(5000);
           this.say(this.haku, "");
           this.haku.set("sleep");
@@ -495,12 +514,16 @@ export class TVCats {
         }
         case "climb": {
           // Milo gets up onto the clock, or the weather, to see everything.
-          const spot = pick(g.rests("on"));
-          if (!spot) break;
+          const lines = [t("up here!"), "mrrp?"];
+          const spot = pick(g.rests("on", this.talk(...lines)));
+          if (!spot) {
+            roomy = false;
+            break;
+          }
           this.enter(g, this.milo, spot, "run");
           await this.travel(g, this.milo, spot, "run", 0.5);
           this.milo.set("sit");
-          this.say(this.milo, pick([t("up here!"), "mrrp?"]));
+          this.say(this.milo, pick(lines));
           await sleep(4000);
           this.say(this.milo, "");
           this.milo.set("sleep");
@@ -510,14 +533,18 @@ export class TVCats {
         }
         case "cuddle": {
           // Haku settles beside something; Milo comes and curls up next to him.
-          const pairs = g.rests("beside").concat(g.rests("on")).flatMap((h) =>
+          const w = this.talk("♥");
+          const pairs = g.rests("beside", w).concat(g.rests("on", w)).flatMap((h) =>
             [h.x - W3 + 24, h.x + W3 - 24].map((x) => ({ h, m: { x, y: h.y } })).filter(({ m }) => {
               const box = catBox(m);
               return box.l >= 0 && box.r <= g.width && g.free(box);
             }),
           );
           const pair = pick(pairs);
-          if (!pair) break;
+          if (!pair) {
+            roomy = false;
+            break;
+          }
           this.enter(g, this.haku, pair.h, "walk");
           await this.travel(g, this.haku, pair.h, "walk", 0.12);
           this.haku.set("loaf");
@@ -537,23 +564,30 @@ export class TVCats {
           break;
         }
         case "theft": {
-          // Milo's bowl, somewhere free on the floor; Haku gets there first.
-          const spots = g.rests("open").filter((h) => {
-            const mb = catBox({ x: h.x + W3 + 30, y: h.y }, true);
-            return mb.r <= g.width && g.free(mb);
-          });
-          const h = pick(spots);
-          if (!h) break;
+          // Milo's bowl, somewhere free on the floor; Haku gets there first,
+          // and Milo comes up on whichever side has room.
+          const mine = this.talk(t("hey! that's mine!"));
+          const spots = g.rests("open", this.talk(t("nom."))).flatMap((h) =>
+            [h.x + W3 + 30, h.x - W3 - 30].map((x) => ({ h, m: { x, y: h.y } })).filter(({ m }) => {
+              const mb = catBox(m, mine);
+              return mb.l >= 0 && mb.r <= g.width && g.free(mb);
+            }),
+          );
+          const spot = pick(spots);
+          if (!spot) {
+            roomy = false;
+            break;
+          }
+          const { h, m } = spot;
           this.enter(g, this.haku, h, "walk");
           await this.travel(g, this.haku, h, "walk", 0.12);
           this.haku.set("eat");
           this.say(this.haku, t("nom."));
           await sleep(5000);
-          const m = { x: h.x + W3 + 30, y: h.y };
           this.enter(g, this.milo, m, "run");
           await this.travel(g, this.milo, m, "run", 0.8);
           this.milo.set("sit");
-          this.milo.face(true);
+          this.milo.face(m.x > h.x);
           this.say(this.milo, t("hey! that's mine!"));
           await sleep(4000);
           this.say(this.milo, "");
@@ -561,6 +595,11 @@ export class TVCats {
           await Promise.all([this.leave(g, this.haku, "run", 0.4), this.leave(g, this.milo, "run", 0.45)]);
           break;
         }
+      }
+      if (!roomy) {
+        const [a, b] = pick([[g.left, g.right], [g.right, g.left]]);
+        this.place(this.milo, { x: a, y: g.floor }, "run");
+        await this.travel(g, this.milo, { x: b, y: g.floor }, "run", 0.66);
       }
     } finally {
       this.end();
@@ -612,7 +651,8 @@ export class TVCats {
     try {
       const g = this.ground();
       const mid = window.innerWidth / 2;
-      const spot = g.rests("open").concat(g.rests("on")).sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid))[0];
+      const w = this.talk(text);
+      const spot = g.rests("open", w).concat(g.rests("on", w)).sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid))[0];
       if (!spot) return;
       this.enter(g, this.milo, spot, "run");
       await this.travel(g, this.milo, spot, "run", 1.2);
