@@ -112,6 +112,8 @@ type Server struct {
 	hearthMu   sync.Mutex
 	hearthAt   time.Time
 	hearthLast *hearth.Game
+	// pair is the code on the TV for connecting Hearth from its app (hearthpair.go).
+	pair       pairing
 	firstStart bool
 	urlFile    string
 	static     fs.FS
@@ -352,6 +354,8 @@ func New(cfg config.Config, log *slog.Logger, static fs.FS, d Deps) *Server {
 	s.mux.HandleFunc("GET /api/hearth", s.handleHearth)
 	s.mux.HandleFunc("POST /api/hearth/quiz", s.handleHearthQuiz)
 	s.mux.HandleFunc("POST /api/settings/test-hearth", s.handleTestHearth)
+	s.mux.HandleFunc("GET /api/hearth/pair", s.handleHearthPairCode)
+	s.mux.HandleFunc("POST /api/hearth/pair", s.handleHearthPair)
 	s.mux.HandleFunc("GET /api/pihole", s.handlePihole)
 	s.mux.HandleFunc("POST /api/pihole/blocking", s.handlePiholeBlocking)
 	s.mux.HandleFunc("POST /api/settings/test-pihole", s.handleTestPihole)

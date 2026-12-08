@@ -23,7 +23,8 @@ It runs on a Raspberry Pi and is driven by the TV's own remote.
 - **Settings on the TV itself**, with an on-screen keyboard, or from a phone
   or computer. English, German, French and Italian.
 - **Hearth and the cats**: with a Hearth household (shopping lists and
-  recipes on the NAS) connected under Settings, a page shows the week's shared
+  recipes on the NAS) connected under Settings (scan the code the TV shows
+  with the Hearth app, or type the address and key), a page shows the week's shared
   quests and who did what, the household's cats Haku and Milo wander across
   the screen now and then (climbing onto the clock or curling up beside the
   weather, but never covering anything), and right answers in the photo quiz count towards
