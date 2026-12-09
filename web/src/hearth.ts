@@ -3,7 +3,7 @@
 // and the cats themselves, Haku and Milo, who wander across the dashboard
 // now and then. Haku is chill and steals Milo's food; Milo zooms about.
 // When the household finishes a quest, they parade across with the news.
-import { drawCat, FRAMES, H, W, type CatName, type Pose } from "./pixelcats";
+import { drawCat, FRAMES, H, OUTFITS, W, type CatName, type Outfit, type Pose } from "./pixelcats";
 import { t } from "./i18n";
 import { play } from "./sfx";
 import type { Action } from "./types";
@@ -19,6 +19,16 @@ export interface HearthGame {
   pets: { haku: PetMood; milo: PetMood };
   feed: FeedItem[];
   questsDone: number;
+  /** What each cat wears (bought in Hearth with paw points for healthy meal planning). */
+  wardrobe?: Wardrobe | null;
+}
+
+export type Wardrobe = Partial<Record<CatName, { outfit?: string; toy?: string }>>;
+
+/** The outfit a cat has on, if it is one these pictures know. */
+function outfitOf(w: Wardrobe | null | undefined, name: CatName): Outfit | null {
+  const o = w?.[name]?.outfit;
+  return o && (OUTFITS as string[]).includes(o) ? (o as Outfit) : null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
@@ -31,14 +41,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 // --- The cats' pictures ---------------------------------------------------------------
 
 const frames = new Map<string, string>();
-function frameUrl(name: CatName, pose: Pose, frame: number): string {
-  const key = `${name}-${pose}-${frame}`;
+function frameUrl(name: CatName, pose: Pose, frame: number, outfit: Outfit | null = null): string {
+  const key = `${name}-${pose}-${frame}-${outfit ?? ""}`;
   let url = frames.get(key);
   if (!url) {
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
-    c.getContext("2d")!.putImageData(new ImageData(drawCat(name, pose, frame) as Uint8ClampedArray<ArrayBuffer>, W, H), 0, 0);
+    c.getContext("2d")!.putImageData(new ImageData(drawCat(name, pose, frame, outfit) as Uint8ClampedArray<ArrayBuffer>, W, H), 0, 0);
     url = c.toDataURL();
     frames.set(key, url);
   }
@@ -53,6 +63,8 @@ class Sprite {
   private timer = 0;
   private frame = 0;
   pose: Pose = "sit";
+  /** What the cat wears, from the household's Hearth. */
+  outfit: Outfit | null = null;
 
   constructor(readonly name: CatName, scale: number) {
     this.el.className = `tv-cat tv-cat-${name}`;
@@ -66,11 +78,11 @@ class Sprite {
     this.pose = pose;
     this.frame = 0;
     window.clearInterval(this.timer);
-    this.el.src = frameUrl(this.name, pose, 0);
+    this.el.src = frameUrl(this.name, pose, 0, this.outfit);
     if (FRAMES[pose] > 1) {
       this.timer = window.setInterval(() => {
         this.frame = (this.frame + 1) % FRAMES[pose];
-        this.el.src = frameUrl(this.name, pose, this.frame);
+        this.el.src = frameUrl(this.name, pose, this.frame, this.outfit);
       }, FRAME_MS[pose]);
     }
   }
@@ -105,13 +117,16 @@ type Pt = { x: number; y: number }; // x: the sprite's left; y: where its feet a
 const overlaps = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const grow = (a: Box, d: number): Box => ({ l: a.l - d, t: a.t - d, r: a.r + d, b: a.b + d });
 
-/** The drawn pixels of both cats over every pose (facing either way): a cat is as big as it looks. */
+/**
+ * The drawn pixels of both cats over every pose and outfit (facing either
+ * way): a cat is as big as it looks, a crown or a hat included.
+ */
 const shape = (() => {
   let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (const name of ["haku", "milo"] as CatName[])
     for (const pose of Object.keys(FRAMES) as Pose[])
-      for (let f = 0; f < FRAMES[pose]; f++) {
-        const px = drawCat(name, pose, f);
+      for (let f = 0; f < FRAMES[pose]; f++) for (const outfit of [null, ...OUTFITS]) {
+        const px = drawCat(name, pose, f, outfit);
         for (let y = 0; y < H; y++)
           for (let x = 0; x < W; x++)
             if (px[(y * W + x) * 4 + 3]) {
@@ -330,6 +345,17 @@ export class TVCats {
     return s.el.parentElement as HTMLDivElement;
   }
 
+  /** Dresses the cats as the household has (an outfit shows from the next pose on). */
+  setWardrobe(w: Wardrobe | null) {
+    for (const s of [this.haku, this.milo]) {
+      const o = outfitOf(w, s.name);
+      if (o !== s.outfit) {
+        s.outfit = o;
+        s.set(s.pose);
+      }
+    }
+  }
+
   setEnabled(on: boolean) {
     if (on === this.enabled) return;
     this.enabled = on;
@@ -371,6 +397,9 @@ export class TVCats {
 
   private place(s: Sprite, p: Pt, pose: Pose) {
     this.moveBox(s, p, 0, "linear");
+    // Have the browser take the new place now: otherwise a move right after
+    // would animate from wherever the cat was before, straight across the screen.
+    void getComputedStyle(this.box(s)).transform;
     s.set(pose);
   }
 
@@ -384,7 +413,24 @@ export class TVCats {
       if (s.pose !== (p.y !== from.y ? "run" : pose)) s.set(p.y !== from.y ? "run" : pose);
       const ms = p.y !== from.y ? Math.abs(p.y - from.y) / JUMP + 120 : Math.abs(p.x - from.x) / speed;
       this.moveBox(s, p, ms, p.y === from.y ? "linear" : up ? "cubic-bezier(.2,.8,.4,1)" : "cubic-bezier(.6,0,.8,.4)");
-      await sleep(ms);
+      await this.arrived(s, ms);
+    }
+  }
+
+  /**
+   * Waits until a cat has really got where it was sent: the browser's
+   * animation can run behind the clock, and starting the next stretch early
+   * would cut the corner, across whatever the route went round.
+   */
+  private async arrived(s: Sprite, ms: number) {
+    const box = this.box(s);
+    const p = this.at.get(s)!;
+    const want = { x: p.x, y: p.y - shape.foot };
+    await sleep(ms);
+    for (let waited = 0; waited < 800; waited += 30) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(box).transform);
+      if (Math.abs(m.e - want.x) < 1 && Math.abs(m.f - want.y) < 1) return;
+      await sleep(30);
     }
   }
 
@@ -689,6 +735,8 @@ export class HearthPage {
     private onChange: () => void,
     /** A quest was just finished, while PiDash was watching. */
     private onQuestDone: (q: Quest) => void,
+    /** What the cats wear, each time Hearth is asked. */
+    private onWardrobe: (w: Wardrobe | null) => void = () => {},
   ) {
     root.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -723,6 +771,7 @@ export class HearthPage {
       if (this.known) for (const q of g.quests) if (q.done && !this.known.has(q.title)) this.onQuestDone(q);
       this.known = done;
       this.last = g;
+      this.onWardrobe(g.wardrobe ?? null);
       if (this.sub !== before) this.onChange();
       return true;
     } catch {
@@ -786,7 +835,7 @@ export class HearthPage {
       img.width = W * 3;
       img.height = H * 3;
       img.alt = "";
-      img.src = frameUrl(name, p.mood === "asleep" ? "sleep" : name === "haku" ? "loaf" : "sit", 0);
+      img.src = frameUrl(name, p.mood === "asleep" ? "sleep" : name === "haku" ? "loaf" : "sit", 0, outfitOf(g.wardrobe, name));
       const text = el("div", "hh-pet-text");
       const bar = el("div", "hh-bar");
       const fill = el("span", "");

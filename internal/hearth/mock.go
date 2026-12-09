@@ -30,6 +30,8 @@ func (m *Mock) Game(context.Context) (Game, error) {
 			{"id": "couch", "title": "Couch quiz", "desc": "Answer 8 photo-quiz questions right on the TV.", "progress": progress, "goal": 8, "done": progress >= 8, "pets": []string{"milo"}, "treat": "a laser-dot chase"},
 			{"id": "chef", "title": "Chef's week", "desc": "Cook 3 recipes from the book.", "progress": 1, "goal": 3, "pets": []string{"milo"}, "treat": "a few bits of chicken"},
 		},
+		// Bought with paw points: Milo's bow tie and Haku's bell collar.
+		"wardrobe": map[string]any{"milo": map[string]string{"outfit": "bowtie"}, "haku": map[string]string{"outfit": "bell", "toy": "yarn"}},
 		"pets": map[string]any{
 			"haku": map[string]any{"name": "Haku", "mood": "chill", "line": "Haku is chilling in a sunbeam, one paw stretched out.", "happiness": 72, "treats": 3, "fan": "Alex"},
 			"milo": map[string]any{"name": "Milo", "mood": "zoomies", "line": "Milo has the zoomies and is chasing Haku around the flat.", "happiness": 88, "treats": 5, "fan": "Sam"},
