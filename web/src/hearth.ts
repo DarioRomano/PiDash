@@ -371,6 +371,9 @@ export class TVCats {
 
   private place(s: Sprite, p: Pt, pose: Pose) {
     this.moveBox(s, p, 0, "linear");
+    // Have the browser take the new place now: otherwise a move right after
+    // would animate from wherever the cat was before, straight across the screen.
+    void getComputedStyle(this.box(s)).transform;
     s.set(pose);
   }
 
@@ -384,7 +387,24 @@ export class TVCats {
       if (s.pose !== (p.y !== from.y ? "run" : pose)) s.set(p.y !== from.y ? "run" : pose);
       const ms = p.y !== from.y ? Math.abs(p.y - from.y) / JUMP + 120 : Math.abs(p.x - from.x) / speed;
       this.moveBox(s, p, ms, p.y === from.y ? "linear" : up ? "cubic-bezier(.2,.8,.4,1)" : "cubic-bezier(.6,0,.8,.4)");
-      await sleep(ms);
+      await this.arrived(s, ms);
+    }
+  }
+
+  /**
+   * Waits until a cat has really got where it was sent: the browser's
+   * animation can run behind the clock, and starting the next stretch early
+   * would cut the corner, across whatever the route went round.
+   */
+  private async arrived(s: Sprite, ms: number) {
+    const box = this.box(s);
+    const p = this.at.get(s)!;
+    const want = { x: p.x, y: p.y - shape.foot };
+    await sleep(ms);
+    for (let waited = 0; waited < 800; waited += 30) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(box).transform);
+      if (Math.abs(m.e - want.x) < 1 && Math.abs(m.f - want.y) < 1) return;
+      await sleep(30);
     }
   }
 
