@@ -1,5 +1,6 @@
 import { LANGUAGES, setLanguage, t } from "./i18n";
 import { ask, enterPIN, highlight, onTV, startTVNav } from "./tvnav";
+import { qrSvg } from "./qrcode";
 import { startBluetooth } from "./bluetooth";
 import { startSound } from "./sound";
 import { setSounds } from "./sfx";
@@ -1243,6 +1244,61 @@ $("ph-test").addEventListener("click", async () => {
     setResult(out, "The Pi did not answer.", "error");
   }
 });
+
+// Connecting Hearth by scanning a code on the TV with the Hearth app: the
+// code is shown on the TV only; the page then waits for the app to send
+// Hearth's address and key (PiDash restarts to apply them).
+$("he-pair-show").hidden = !onTV;
+$("he-pair-phone").hidden = onTV;
+$("he-pair-show").addEventListener("click", async () => {
+  const note = $("he-pair-note");
+  const box = $("he-pair-box");
+  try {
+    const res = await fetch("/api/hearth/pair", { cache: "no-store" });
+    if (!res.ok) throw new Error((await res.text()).trim());
+    const p: { at: string; code: string[]; minutes: number } = await res.json();
+    $("he-pair-code").replaceChildren(qrSvg(p.code, "Code for connecting the Hearth app"));
+    note.textContent = t("The code works for {n} minutes, once.", { n: p.minutes });
+    box.hidden = false;
+    $("he-pair-show").textContent = t("Show a new code");
+    void waitForPairing(p.minutes);
+  } catch (e) {
+    box.hidden = false;
+    $("he-pair-code").replaceChildren();
+    note.textContent = e instanceof Error && e.message ? e.message : t("The Pi did not answer.");
+  }
+});
+
+let pairWait = 0;
+async function waitForPairing(minutes: number) {
+  const mine = ++pairWait;
+  const before = await hearthNow();
+  const until = Date.now() + minutes * 60_000;
+  let restarted = false; // the Pi restarts to apply what the app sent
+  while (mine === pairWait && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const now = await hearthNow();
+    if (!now) restarted = true;
+    if (now && (now !== before || restarted)) {
+      $("he-pair-code").replaceChildren();
+      $("he-pair-note").textContent = t("Connected. Haku and Milo are on their way.");
+      setTimeout(() => location.reload(), 2500);
+      return;
+    }
+  }
+}
+
+/** What the saved settings say about Hearth, to notice the app connecting it; "" while the Pi restarts. */
+async function hearthNow(): Promise<string> {
+  try {
+    const res = await fetch("/api/settings", { cache: "no-store" });
+    if (!res.ok) return "";
+    const i: Info = await res.json();
+    return `${i.hearth?.url ?? ""}|${i.hearth?.keySet ? "key" : ""}`;
+  } catch {
+    return "";
+  }
+}
 
 $("he-test").addEventListener("click", async () => {
   const out = $("he-result");
