@@ -377,6 +377,7 @@ const hearthPage: HearthPage = new HearthPage(
   () => syncPanels(),
   () => rail.setItems(railItems()),
   (q) => void tvCats.celebrate(t("Quest done: {title}! Treat for {who}.", { title: q.title, who: q.pets.map((p) => (p === "haku" ? "Haku" : "Milo")).join(" & ") })),
+  (w) => tvCats.setWardrobe(w),
 );
 // News from home (a quest finished) is looked for every few minutes.
 window.setInterval(() => {
