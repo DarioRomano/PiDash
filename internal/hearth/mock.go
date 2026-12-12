@@ -20,6 +20,8 @@ func (m *Mock) Game(context.Context) (Game, error) {
 	progress := min(3+quiz, 8)
 	g := map[string]any{
 		"household": "Maple Street", "weekStart": "2026-12-07", "questsDone": 4, "tv": true, "totalPoints": 312,
+		"recap": map[string]any{"week": "the week of 30 Nov", "dinners": 6, "everyday": 4, "treats": 1, "cooked": 5, "bought": 23,
+			"points": 188, "paws": 31, "star": "Sam", "starPoints": 74},
 		"members": []map[string]any{
 			{"id": "a", "name": "Alex", "xp": 140, "level": 3, "title": "Sunbeam finder", "levelFrom": 90, "levelTo": 180, "weekPoints": 64, "days": []int{12, 20, 32, 0, 0, 0, 0}, "streak": 3},
 			{"id": "s", "name": "Sam", "xp": 96, "level": 3, "title": "Sunbeam finder", "levelFrom": 90, "levelTo": 180, "weekPoints": 51, "days": []int{20, 9, 22, 0, 0, 0, 0}, "streak": 2},
