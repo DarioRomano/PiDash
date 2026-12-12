@@ -1262,7 +1262,7 @@ kbd {
 
 #cats { position: fixed; inset: 0; pointer-events: none; z-index: 30; display: none; overflow: hidden; }
 #cats.on { display: block; }
-#cats:not(.playing) { visibility: hidden; }
+#cats:not(.playing):not(.resident) { visibility: hidden; }
 /* Placed by hearth.ts, which keeps the cats off everything on the screen. */
 .tv-cat-box { position: absolute; left: 0; top: 0; transition: opacity 0.4s; }
 .tv-cat-box.away, #cats.shy .tv-cat-box { opacity: 0 !important; }

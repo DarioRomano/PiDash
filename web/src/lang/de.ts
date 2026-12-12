@@ -533,6 +533,7 @@ const list: Record<string, string> = {
   "The household's shopping lists and recipes on the NAS. Its game shows as a page on the TV (Haku & Milo), the cats wander across now and then, and right answers in the photo quiz count towards the week's quests.": "Die Einkaufslisten und Rezepte des Haushalts auf dem NAS. Sein Spiel erscheint als Seite auf dem Fernseher (Haku & Milo), die Katzen laufen ab und zu vorbei, und richtige Antworten im Foto-Quiz zählen für die Aufgaben der Woche.",
   "Address of Hearth": "Adresse von Hearth",
   "Key for the TV": "Schlüssel für den Fernseher",
+  "Keep them on the screen all the time": "Sie immer auf dem Bildschirm lassen",
   "Let Haku and Milo wander across the dashboard": "Haku und Milo über das Dashboard laufen lassen",
   "The key is made in Hearth: Household, Show it on the TV, Connect a TV. Making a new one there disconnects this TV until the new key is entered here.": "Der Schlüssel entsteht in Hearth: Haushalt, Auf dem Fernseher zeigen, Fernseher verbinden. Ein neuer Schlüssel dort trennt diesen Fernseher, bis er hier eingetragen ist.",
   "Connecting to Hearth…": "Verbindung zu Hearth…",

@@ -79,6 +79,8 @@ export interface ClientConfig {
   pihole?: boolean;
   hearth?: boolean;
   cats?: boolean;
+  /** Whether the cats stay on the dashboard all the time. */
+  catsStay?: boolean;
 }
 
 export interface StateEntry<T = unknown> {

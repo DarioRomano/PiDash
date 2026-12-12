@@ -27,7 +27,8 @@ It runs on a Raspberry Pi and is driven by the TV's own remote.
   with the Hearth app, or type the address and key), a page shows the week's shared
   quests and who did what, the household's cats Haku and Milo wander across
   the screen now and then (climbing onto the clock or curling up beside the
-  weather, but never covering anything), and right answers in the photo quiz count towards
+  weather, but never covering anything), or stay on it all the time if you choose,
+  and right answers in the photo quiz count towards
   the quests.
 - **It looks after itself**: updates at night if you like, switches the TV
   off when nobody is there, dims in the evening, and shows only a clock at

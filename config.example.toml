@@ -162,6 +162,7 @@ hide_lists = false   # true leaves out the most blocked domains and the busiest 
 url = ""             # Hearth's address, like "http://192.168.1.20:8090"; empty: off
 key = ""             # the key for this TV, starting with hd_
 no_cats = false      # true keeps Haku and Milo off the dashboard
+cats_stay = false    # true keeps them on the dashboard all the time, lying on or beside things
 
 # --- Sound ----------------------------------------------------------------------
 # The output and its volume are chosen under Settings, Sound.

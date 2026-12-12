@@ -45,7 +45,7 @@ function coverage() {
   const cats = [];
   const c = document.createElement("canvas");
   const g = c.getContext("2d", { willReadFrequently: true });
-  for (const box of document.querySelectorAll("#cats.playing:not(.shy) .tv-cat-box")) {
+  for (const box of document.querySelectorAll("#cats:is(.playing, .resident):not(.shy) .tv-cat-box")) {
     if (getComputedStyle(box).opacity === "0") continue;
     const img = box.querySelector("img");
     const r = img.getBoundingClientRect();
@@ -116,4 +116,35 @@ test("the cats climb over, sit on and lie beside things, but never cover them", 
   const r = await watch(page, () => window.dispatchEvent(new CustomEvent("pidash:quiz-right", { detail: "q" })));
   assert.deepEqual(r.problems, []);
   assert.deepEqual(page.problems, []);
+});
+
+test("cats that stay on the screen settle down, keep clear of everything and come back after a scene", async () => {
+  const home = await startPiDash('\n[hearth]\nurl = "http://127.0.0.1:1"\nkey = "hd_e2e0123456789abcdef"\ncats_stay = true\n');
+  try {
+    const page = await openPage(home.base);
+    await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 20000 });
+    await page.waitForFunction(() => document.getElementById("cats").classList.contains("resident"), null, { timeout: 10000 });
+    // Both come in and lie down somewhere, without a scene.
+    const settled = () => page.evaluate(() => [...document.querySelectorAll("#cats .tv-cat-box")].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.right > 0 && r.left < innerWidth;
+    }).length);
+    for (let i = 0; i < 120 && (await settled()) < 2; i++) await page.waitForTimeout(250);
+    assert.equal(await settled(), 2, "both cats came onto the screen");
+    const problems = new Set();
+    for (let i = 0; i < 60; i++) {
+      (await page.evaluate(coverage)).out.forEach((p) => problems.add(p));
+      await page.waitForTimeout(250);
+    }
+    await page.screenshot({ path: "/tmp/pidash-cats-stay.png" });
+    assert.deepEqual([...problems], [], "resting cats covered something");
+    // A scene: they wander off for it, and come back after.
+    const r = await watch(page, (k) => window.dispatchEvent(new CustomEvent("pidash:cats", { detail: k })), "chase");
+    assert.deepEqual(r.problems, [], "the chase covered something");
+    for (let i = 0; i < 120 && (await settled()) < 2; i++) await page.waitForTimeout(250);
+    assert.equal(await settled(), 2, "both cats came back after the scene");
+    assert.deepEqual(page.problems, []);
+  } finally {
+    await home.stop();
+  }
 });

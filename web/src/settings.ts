@@ -79,7 +79,7 @@ interface Info {
   departures?: { stop: string; walk: number };
   home: { url: string; tokenSet: boolean; entities: string[] };
   pihole?: { url: string; passwordSet?: boolean; insecureTls: boolean; lists: boolean };
-  hearth?: { url: string; keySet?: boolean; cats: boolean };
+  hearth?: { url: string; keySet?: boolean; cats: boolean; catsStay?: boolean };
   system: { autoUpdate: boolean; cooling?: boolean; soundFollows?: boolean; spotifySpeaker?: boolean; airplaySpeaker?: boolean; speakerName?: string; resolution?: string; idleOffMinutes?: number; bluetoothOff?: boolean; games?: boolean; gamesPage?: boolean; gamesOnController?: boolean };
   hiddenTiles?: string[];
   lock: { set: boolean };
@@ -229,7 +229,7 @@ function readForm() {
     departures: { stop: val("dep-stop").trim(), walk: Number(val("dep-walk")) || 0 },
     home: { url: val("h-url").trim(), token: val("h-token").trim(), entities: homeTiles },
     pihole: { url: val("ph-url").trim(), password: val("ph-pass"), insecureTls: $<HTMLInputElement>("ph-tls").checked, lists: $<HTMLInputElement>("ph-lists").checked },
-    hearth: { url: val("he-url").trim(), key: val("he-key").trim(), cats: $<HTMLInputElement>("he-cats").checked },
+    hearth: { url: val("he-url").trim(), key: val("he-key").trim(), cats: $<HTMLInputElement>("he-cats").checked, catsStay: $<HTMLInputElement>("he-cats-stay").checked },
     hiddenTiles: ownTiles.filter((b) => !b.checked).map((b) => b.dataset.tile ?? ""),
     system: {
       autoUpdate: $<HTMLInputElement>("sys-auto").checked,
@@ -384,6 +384,7 @@ function fill(i: Info) {
   heKey.value = "";
   heKey.placeholder = i.hearth?.keySet ? "Saved. Leave empty to keep it" : "hd_…";
   $<HTMLInputElement>("he-cats").checked = i.hearth?.cats ?? true;
+  $<HTMLInputElement>("he-cats-stay").checked = i.hearth?.catsStay ?? false;
   renderHomeTiles();
   $<HTMLInputElement>("sys-auto").checked = i.system.autoUpdate;
   $<HTMLInputElement>("sys-cool").checked = i.system.cooling ?? true;

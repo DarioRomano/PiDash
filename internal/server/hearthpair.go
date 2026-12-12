@@ -109,11 +109,11 @@ func (s *Server) handleHearthPair(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "The TV can't reach Hearth at "+req.URL+": "+err.Error(), http.StatusBadGateway)
 		return
 	}
-	cats := true // unless they were turned off before
+	cats, stay := true, false // unless they were set otherwise before
 	if cur, err := s.settings.Effective(); err == nil && cur.Hearth.URL != "" {
-		cats = !cur.Hearth.NoCats
+		cats, stay = !cur.Hearth.NoCats, cur.Hearth.CatsStay
 	}
-	if err := s.settings.Save(settings.Update{Hearth: &settings.Hearth{URL: req.URL, Key: req.Key, Cats: cats}}); err != nil {
+	if err := s.settings.Save(settings.Update{Hearth: &settings.Hearth{URL: req.URL, Key: req.Key, Cats: cats, Stay: stay}}); err != nil {
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
