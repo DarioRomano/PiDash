@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -758,6 +759,20 @@ func videoLibrary(cfg config.Config, mock bool, self func() string) *videos.Libr
 	return lib
 }
 
+// pidashURL is where the running PiDash answers, for an app's browser to
+// reach it: the address it noted when it started, or else the configured port.
+func pidashURL(cfg config.Config) string {
+	if f := server.URLFile(); f != "" {
+		if b, err := os.ReadFile(f); err == nil && strings.HasPrefix(strings.TrimSpace(string(b)), "http") {
+			return strings.TrimSpace(string(b))
+		}
+	}
+	if _, port, err := net.SplitHostPort(cfg.Server.Listen); err == nil && port != "" {
+		return "http://127.0.0.1:" + port + "/"
+	}
+	return ""
+}
+
 func runApp(cfg config.Config, id string, log *slog.Logger) error {
 	// A video: the player and what it is to play were noted for it.
 	if id == videos.AppID {
@@ -792,6 +807,7 @@ func runApp(cfg config.Config, id string, log *slog.Logger) error {
 			if err != nil {
 				return err
 			}
+			apps.Leave = apps.LeaveOptions{URL: pidashURL(cfg), Hold: cfg.Input.AppExitHold.Duration, Presses: cfg.Input.AppExitPresses}
 			launch, err := apps.PrepareWebApp(a, dataDir, env, log)
 			if err != nil {
 				return err

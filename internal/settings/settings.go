@@ -117,8 +117,10 @@ type Hearth struct {
 	URL    string `json:"url"`
 	Key    string `json:"key,omitempty"`
 	KeySet bool   `json:"keySet,omitempty"`
-	// Cats lets Haku and Milo wander across the dashboard.
+	// Cats lets Haku and Milo wander across the dashboard; Stay keeps them
+	// there all the time.
 	Cats bool `json:"cats"`
+	Stay bool `json:"catsStay,omitempty"`
 }
 
 // Departures settings: the stop, and the minutes it takes to walk there.
@@ -787,7 +789,7 @@ func applyPage(base config.Config, f File, installed []desktop.Entry) (config.Co
 		cfg.Pihole = config.Pihole{URL: strings.TrimSpace(p.URL), Password: p.Password, InsecureTLS: p.InsecureTLS, HideLists: !p.Lists}
 	}
 	if h := f.Hearth; h != nil {
-		cfg.Hearth = config.Hearth{URL: strings.TrimSpace(h.URL), Key: strings.TrimSpace(h.Key), NoCats: !h.Cats}
+		cfg.Hearth = config.Hearth{URL: strings.TrimSpace(h.URL), Key: strings.TrimSpace(h.Key), NoCats: !h.Cats, CatsStay: h.Stay}
 	}
 	if f.TVInputs != nil {
 		cfg.TV.Inputs = append([]config.TVInput{}, *f.TVInputs...)
@@ -1157,7 +1159,7 @@ func (s *Store) View() View {
 		Departures: Departures{Stop: cfg.Departures.Stop, Walk: cfg.Departures.Walk},
 		Pihole: Pihole{URL: cfg.Pihole.URL, PasswordSet: cfg.Pihole.Password != "", InsecureTLS: cfg.Pihole.InsecureTLS,
 			Lists: !cfg.Pihole.HideLists},
-		Hearth:      Hearth{URL: cfg.Hearth.URL, KeySet: cfg.Hearth.Key != "", Cats: !cfg.Hearth.NoCats},
+		Hearth:      Hearth{URL: cfg.Hearth.URL, KeySet: cfg.Hearth.Key != "", Cats: !cfg.Hearth.NoCats, Stay: cfg.Hearth.CatsStay},
 		TVInputs:    append([]config.TVInput{}, cfg.TV.Inputs...),
 		Radio:       append([]config.RadioStation{}, cfg.Radio...),
 		Apps:        []App{},
@@ -1617,7 +1619,7 @@ func (s *Store) Save(u Update) error {
 		next.Pihole = &hole
 	}
 	if h := u.Hearth; h != nil {
-		home := Hearth{URL: strings.TrimSpace(h.URL), Key: strings.TrimSpace(h.Key), Cats: h.Cats}
+		home := Hearth{URL: strings.TrimSpace(h.URL), Key: strings.TrimSpace(h.Key), Cats: h.Cats, Stay: h.Stay}
 		// Left empty: the stored key, for the same Hearth only.
 		if home.Key == "" {
 			if cur, err := apply(s.base, s.file, s.installed()); err == nil && sameAddress(home.URL, cur.Hearth.URL) {

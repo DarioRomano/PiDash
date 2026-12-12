@@ -252,6 +252,17 @@ fills the gap:
   finger stays, one press arrives. The first two presses still go to the app
   as Back.
 
+Through a remote desktop, such as Raspberry Pi Connect or VNC, keys go
+straight to the app's window, past the devices PiDash listens to. So that Esc
+still leaves an app there, PiDash gives every website app that runs in
+Chromium a small extension of its own: **holding Esc for two seconds, or
+pressing it three times quickly**, closes the app as well. The first two
+presses still reach the website. It takes its timing from `app_exit_hold`
+and `app_exit_presses` below (a hold of `0s` leaves only the presses); with
+both off it is left out. Programs and websites
+in Firefox do not get it: from a remote desktop, use **Back to dashboard** on
+the phone remote (`http://<pi-ip>:8080/remote`) for those.
+
 Buttons go to whichever window has the keyboard. An app's window gets it when
 it opens, but can lose it, for example when the TV is switched off and on
 again; the app then looks as if the remote had stopped working. PiDash checks

@@ -966,6 +966,7 @@ function applyConfig(cfg: ClientConfig) {
     if (hearthSetUp) void hearthPage.look();
   }
   tvCats.setEnabled(!!cfg.cats);
+  tvCats.setStay(!!cfg.catsStay);
   stillBackground = d.background === "still";
   ambient.setStill(stillBackground || hot);
   let [calmMs, floor] = PACES[d.performance ?? ""] ?? PACES.balanced;

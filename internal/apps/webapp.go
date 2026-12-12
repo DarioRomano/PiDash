@@ -102,6 +102,13 @@ func PrepareWebApp(app config.App, dataDir string, env []string, log *slog.Logge
 			}
 		}
 		clearChromiumCrashFlag(profile)
+		// PiDash's own: Esc leaves the app even when typed through a remote
+		// desktop. Next to the profile, where even a snap may read it.
+		if leave, err := writeLeaveExtension(filepath.Dir(profile), Leave); err != nil {
+			log.Warn("could not set up leaving with Esc from inside the browser", "app", app.ID, "err", err)
+		} else if leave != "" {
+			extensions = append(extensions, leave)
+		}
 		platform := "x11"
 		if wayland {
 			platform = "wayland"

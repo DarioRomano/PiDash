@@ -111,6 +111,9 @@ type Hearth struct {
 	Key string `toml:"key"`
 	// NoCats keeps Haku and Milo from wandering across the dashboard.
 	NoCats bool `toml:"no_cats"`
+	// CatsStay keeps Haku and Milo on the dashboard all the time, settled on
+	// top of or beside what it shows, rather than only coming by now and then.
+	CatsStay bool `toml:"cats_stay"`
 }
 
 // Enabled reports whether a Hearth server is set up.
@@ -1123,6 +1126,8 @@ type Client struct {
 	// offers; Cats whether Haku and Milo wander across the dashboard.
 	Hearth bool `json:"hearth"`
 	Cats   bool `json:"cats"`
+	// CatsStay is whether the cats stay on the dashboard all the time.
+	CatsStay bool `json:"catsStay"`
 	// Art is whether paintings are offered in place of the photos, and
 	// ArtOn whether they are what is showing.
 	Art   bool `json:"art"`
@@ -1145,5 +1150,6 @@ func (c Config) ForClient() Client {
 	for _, in := range c.TV.Inputs {
 		inputs = append(inputs, in.Name)
 	}
-	return Client{TVInputs: inputs, Radar: c.Weather.Radar, Display: c.Display, Keys: c.Input.Keys, Radio: stations, GuestWifi: c.Wifi.Name, PhotoMap: c.Photos.Map, GamesPage: c.Games.Page, Videos: c.Videos.Source != "", Pihole: c.Pihole.Enabled(), Hearth: c.Hearth.Enabled(), Cats: c.Hearth.Enabled() && !c.Hearth.NoCats}
+	return Client{TVInputs: inputs, Radar: c.Weather.Radar, Display: c.Display, Keys: c.Input.Keys, Radio: stations, GuestWifi: c.Wifi.Name, PhotoMap: c.Photos.Map, GamesPage: c.Games.Page, Videos: c.Videos.Source != "", Pihole: c.Pihole.Enabled(), Hearth: c.Hearth.Enabled(), Cats: c.Hearth.Enabled() && !c.Hearth.NoCats,
+		CatsStay: c.Hearth.Enabled() && !c.Hearth.NoCats && c.Hearth.CatsStay}
 }
