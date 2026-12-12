@@ -21,6 +21,8 @@ export interface HearthGame {
   questsDone: number;
   /** What each cat wears (bought in Hearth with paw points for healthy meal planning). */
   wardrobe?: Wardrobe | null;
+  /** How last week went (Hearth 1.3 and later). */
+  recap?: { week: string; dinners: number; everyday: number; cooked: number; bought: number; points: number; star?: string; starPoints?: number };
 }
 
 export type Wardrobe = Partial<Record<CatName, { outfit?: string; toy?: string }>>;
@@ -1006,6 +1008,13 @@ export class HearthPage {
     const lately = el("div", "hh-lately");
     for (const f of g.feed.slice(0, 3)) lately.append(el("div", "hh-small", `${f.who}: ${f.label || f.kind}${f.points ? ` (+${f.points})` : ""}`));
     people.append(el("h3", "hh-lately-title", t("Lately")), lately);
+    if (g.recap) {
+      const r = g.recap;
+      people.append(el("h3", "hh-lately-title", t("Last week")));
+      people.append(el("div", "hh-small", t("{dinners} dinners planned ({everyday} everyday), {cooked} cooked, {bought} things bought.",
+        { dinners: r.dinners, everyday: r.everyday, cooked: r.cooked, bought: r.bought })));
+      if (r.star) people.append(el("div", "hh-small", t("{name} was the star with {points} points.", { name: r.star, points: r.starPoints ?? 0 })));
+    }
     cols.append(quests, people);
     page.append(cols);
     page.append(el("p", "hh-note", t("Right answers in the photo quiz count towards the quests.")));
