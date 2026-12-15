@@ -2,9 +2,46 @@ import type { CalendarState } from "./types";
 
 const LINES = 5;
 
+type AgendaEvent = CalendarState["events"][number];
+
+/** One day or event from Hearth's calendar, as the TV gets it with the household's game. */
+export interface HearthOccurrence {
+  kind: "event" | "dinner";
+  date: string; // the day it starts, 2026-12-24
+  until?: string; // the last day of a stay away
+  start?: string;
+  end?: string;
+  allDay: boolean;
+  title: string;
+  icon: string;
+  who?: string[];
+  away?: boolean;
+}
+
+/** Hearth's events as agenda lines: birthdays, bin days, trips. Dinners stay on the Hearth page. */
+export function fromHearth(upcoming: HearthOccurrence[] | undefined): AgendaEvent[] {
+  const day = (key: string, plus = 0) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d + plus);
+  };
+  const out: AgendaEvent[] = [];
+  for (const o of upcoming ?? []) {
+    if (o.kind !== "event" || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) continue;
+    const title = `${o.icon ? o.icon + " " : ""}${o.title}${o.away && o.who?.length ? ` (${o.who.join(", ")})` : ""}`;
+    if (o.allDay || !o.start) {
+      const last = o.until && /^\d{4}-\d{2}-\d{2}$/.test(o.until) ? o.until : o.date;
+      out.push({ title, start: day(o.date).toISOString(), end: day(last, 1).toISOString(), allDay: true });
+    } else {
+      out.push({ title, start: o.start, end: o.end || o.start, allDay: false });
+    }
+  }
+  return out;
+}
+
 /** The next few events of the calendar, grouped under "Today", "Tomorrow" or the weekday. */
 export class Agenda {
-  private events: CalendarState["events"] = [];
+  private events: AgendaEvent[] = [];
+  private hearth: AgendaEvent[] = [];
   private locale: string | undefined;
   private hour24 = true;
 
@@ -19,8 +56,14 @@ export class Agenda {
     this.render();
   }
 
-  setEvents(events: CalendarState["events"]) {
+  setEvents(events: AgendaEvent[]) {
     this.events = events;
+    this.render();
+  }
+
+  /** The household's own calendar from Hearth, shown together with the calendar links. */
+  setHearth(events: AgendaEvent[]) {
+    this.hearth = events;
     this.render();
   }
 
@@ -34,7 +77,17 @@ export class Agenda {
 
     const rows: HTMLElement[] = [];
     let lastDay = "";
-    for (const ev of this.events) {
+    // Both calendars in time order; the same event in both (a shared birthday) once.
+    const seen = new Set<string>();
+    const all = [...this.events, ...this.hearth]
+      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime() || Number(b.allDay) - Number(a.allDay))
+      .filter((ev) => {
+        const key = `${new Date(ev.start).toDateString()}|${ev.title.replace(/^\P{L}+/u, "").trim().toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    for (const ev of all) {
       const start = new Date(ev.start);
       const end = new Date(ev.end);
       if (end.getTime() <= now.getTime() && !(ev.allDay && end.getTime() > today)) continue; // over

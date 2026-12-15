@@ -7,6 +7,7 @@ import { drawCat, FRAMES, H, OUTFITS, W, type CatName, type Outfit, type Pose } 
 import { t } from "./i18n";
 import { play } from "./sfx";
 import type { Action } from "./types";
+import type { HearthOccurrence } from "./agenda";
 
 interface Quest { title: string; desc: string; progress: number; goal: number; done: boolean; pets: string[]; treat: string; perMember?: boolean }
 interface Member { id: string; name: string; level: number; title: string; weekPoints: number; streak: number }
@@ -23,6 +24,8 @@ export interface HearthGame {
   wardrobe?: Wardrobe | null;
   /** How last week went (Hearth 1.3 and later). */
   recap?: { week: string; dinners: number; everyday: number; cooked: number; bought: number; points: number; star?: string; starPoints?: number };
+  /** The next two weeks of the household's calendar (newer Hearths only). */
+  upcoming?: HearthOccurrence[];
 }
 
 export type Wardrobe = Partial<Record<CatName, { outfit?: string; toy?: string }>>;
@@ -864,6 +867,8 @@ export class HearthPage {
     private onQuestDone: (q: Quest) => void,
     /** What the cats wear, each time Hearth is asked. */
     private onWardrobe: (w: Wardrobe | null) => void = () => {},
+    /** The household's calendar, each time Hearth is asked. */
+    private onUpcoming: (u: HearthOccurrence[]) => void = () => {},
   ) {
     root.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -899,6 +904,7 @@ export class HearthPage {
       this.known = done;
       this.last = g;
       this.onWardrobe(g.wardrobe ?? null);
+      this.onUpcoming(g.upcoming ?? []);
       if (this.sub !== before) this.onChange();
       return true;
     } catch {

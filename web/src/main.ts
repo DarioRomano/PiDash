@@ -12,7 +12,7 @@
 //   night, agenda, weather        night mode, the calendar, the weather
 //   hud, screen                   mouse and touch; fitting the screen and keeping it awake
 //   notify                        the line of text at the bottom, and requests to the Pi
-import { Agenda } from "./agenda";
+import { Agenda, fromHearth } from "./agenda";
 import { Departures, type DeparturesState } from "./departures";
 import { reportAlive } from "./alive";
 import { Ambient, iconPalette } from "./ambient";
@@ -381,6 +381,7 @@ const hearthPage: HearthPage = new HearthPage(
   () => rail.setItems(railItems()),
   (q) => void tvCats.celebrate(t("Quest done: {title}! Treat for {who}.", { title: q.title, who: q.pets.map((p) => (p === "haku" ? "Haku" : "Milo")).join(" & ") })),
   (w) => tvCats.setWardrobe(w),
+  (u) => agenda.setHearth(fromHearth(u)),
 );
 // News from home (a quest finished) is looked for every few minutes.
 window.setInterval(() => {
