@@ -29,7 +29,8 @@ It runs on a Raspberry Pi and is driven by the TV's own remote.
   the screen now and then (climbing onto the clock or curling up beside the
   weather, but never covering anything), or stay on it all the time if you choose,
   and right answers in the photo quiz count towards
-  the quests.
+  the quests. The household's own calendar in Hearth (birthdays, bin days,
+  trips) shows in the agenda beside the photo, together with any calendar links.
 - **It looks after itself**: updates at night if you like, switches the TV
   off when nobody is there, dims in the evening, and shows only a clock at
   night.
