@@ -79,7 +79,7 @@ interface Info {
   departures?: { stop: string; walk: number };
   home: { url: string; tokenSet: boolean; entities: string[] };
   pihole?: { url: string; passwordSet?: boolean; insecureTls: boolean; lists: boolean };
-  hearth?: { url: string; keySet?: boolean; cats: boolean; catsStay?: boolean };
+  hearth?: { url: string; keySet?: boolean; keyMark?: string; cats: boolean; catsStay?: boolean };
   system: { autoUpdate: boolean; cooling?: boolean; soundFollows?: boolean; spotifySpeaker?: boolean; airplaySpeaker?: boolean; speakerName?: string; resolution?: string; idleOffMinutes?: number; bluetoothOff?: boolean; games?: boolean; gamesPage?: boolean; gamesOnController?: boolean };
   hiddenTiles?: string[];
   lock: { set: boolean };
@@ -1273,14 +1273,17 @@ $("he-pair-show").addEventListener("click", async () => {
 let pairWait = 0;
 async function waitForPairing(minutes: number) {
   const mine = ++pairWait;
-  const before = await hearthNow();
+  let before = await hearthNow();
   const until = Date.now() + minutes * 60_000;
-  let restarted = false; // the Pi restarts to apply what the app sent
   while (mine === pairWait && Date.now() < until) {
     await new Promise((r) => setTimeout(r, 2000));
+    if (mine !== pairWait) return;
     const now = await hearthNow();
-    if (!now) restarted = true;
-    if (now && (now !== before || restarted)) {
+    // No answer says nothing: the Pi restarts for other reasons too. The app
+    // always sends a key of its own, so a new one is what tells.
+    if (now === null) continue;
+    before ??= now;
+    if (now !== before) {
       $("he-pair-code").replaceChildren();
       $("he-pair-note").textContent = t("Connected. Haku and Milo are on their way.");
       setTimeout(() => location.reload(), 2500);
@@ -1289,15 +1292,15 @@ async function waitForPairing(minutes: number) {
   }
 }
 
-/** What the saved settings say about Hearth, to notice the app connecting it; "" while the Pi restarts. */
-async function hearthNow(): Promise<string> {
+/** What the saved settings say about Hearth, to notice the app connecting it; null while the Pi does not answer. */
+async function hearthNow(): Promise<string | null> {
   try {
     const res = await fetch("/api/settings", { cache: "no-store" });
-    if (!res.ok) return "";
+    if (!res.ok) return null;
     const i: Info = await res.json();
-    return `${i.hearth?.url ?? ""}|${i.hearth?.keySet ? "key" : ""}`;
+    return `${i.hearth?.url ?? ""}|${i.hearth?.keyMark ?? ""}`;
   } catch {
-    return "";
+    return null;
   }
 }
 

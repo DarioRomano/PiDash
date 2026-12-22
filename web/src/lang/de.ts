@@ -542,6 +542,7 @@ const list: Record<string, string> = {
   "Connected to {household}: {n} quests this week.": "Verbunden mit {household}: {n} Aufgaben diese Woche.",
   "Haku & Milo (Hearth)": "Haku & Milo (Hearth)",
   "Pi-hole": "Pi-hole",
+  "Hearth's calendar (birthdays, bin days, trips) shows in the agenda beside the photo, and the Haku and Milo page says how last week went.": "Der Kalender aus Hearth (Geburtstage, Müllabfuhr, Reisen) erscheint in der Agenda neben dem Foto, und die Seite von Haku und Milo zeigt, wie die letzte Woche lief.",
   "Esc held, or pressed three times, leaves a website app through a remote desktop too.": "Esc halten oder dreimal drücken verlässt eine Website-App jetzt auch über einen Remote-Desktop.",
   "{n} % blocked": "{n} % blockiert",
   "Back closes": "Zurück schließt",

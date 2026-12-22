@@ -1015,10 +1015,10 @@ export class HearthPage {
     people.append(el("h3", "hh-lately-title", t("Lately")), lately);
     if (g.recap) {
       const r = g.recap;
-      people.append(el("h3", "hh-lately-title", t("Last week")));
-      people.append(el("div", "hh-small", t("{dinners} dinners planned ({everyday} everyday), {cooked} cooked, {bought} things bought.",
+      people.append(el("h3", "hh-lately-title hh-recap", t("Last week")));
+      people.append(el("div", "hh-small hh-recap", t("{dinners} dinners planned ({everyday} everyday), {cooked} cooked, {bought} things bought.",
         { dinners: r.dinners, everyday: r.everyday, cooked: r.cooked, bought: r.bought })));
-      if (r.star) people.append(el("div", "hh-small", t("{name} was the star with {points} points.", { name: r.star, points: r.starPoints ?? 0 })));
+      if (r.star) people.append(el("div", "hh-small hh-recap", t("{name} was the star with {points} points.", { name: r.star, points: r.starPoints ?? 0 })));
     }
     cols.append(quests, people);
     page.append(cols);
@@ -1049,6 +1049,7 @@ export class HearthPage {
       people.querySelector(".hh-lately-title")?.remove();
       lately.remove();
     }
+    if (tooTall(people)) for (const e of people.querySelectorAll(".hh-recap")) e.remove();
     shorten(people, ".hh-person");
   }
 }

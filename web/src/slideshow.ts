@@ -2,6 +2,8 @@ import type { PhotoItem, PhotosStatus } from "./types";
 
 const FADE_MS = 1700; // a little longer than the CSS opacity transition
 const PLAYLIST_SIZE = 200;
+/** How long after a list of photos could not be fetched it is asked for again. */
+const RELOAD_RETRY_MS = 10_000;
 const VIDEO_MAX_MS = 45_000; // a video clip is shown for at most this long
 const VIDEO_WAIT_MS = 20_000; // and given this long to start
 /**
@@ -43,6 +45,7 @@ export class Slideshow {
   private showing = false;
   private failures = 0;
   private loadToken = 0;
+  private retry = 0;
   private pairs = -1;
   private motion: "off" | "whole" | "fill" = "off";
   private wholeZoom = 1.12;
@@ -166,15 +169,20 @@ export class Slideshow {
 
   private async reload() {
     const token = ++this.loadToken;
+    clearTimeout(this.retry);
     try {
       const res = await fetch(`${this.playlistURL}?limit=${PLAYLIST_SIZE}`);
+      if (!res.ok) throw new Error(`playlist: ${res.status}`);
       const data: { version: number; items: PhotoItem[] } = await res.json();
       if (token !== this.loadToken) return;
       this.playlist = data.items;
       this.index = -1;
       this.failures = 0;
     } catch {
-      return; // backend restarting; the next status event retries
+      // The backend is restarting, or busy. Nothing else asks again: its next
+      // status may well name the version that is known here already.
+      if (token === this.loadToken) this.retry = window.setTimeout(() => void this.reload(), RELOAD_RETRY_MS);
+      return;
     }
     if (this.playlist.length === 0) {
       this.clear();
@@ -211,6 +219,7 @@ export class Slideshow {
   queue(items: PhotoItem[]) {
     if (items.length === 0) return;
     this.loadToken++; // a refresh of the list that is under way must not undo this
+    clearTimeout(this.retry);
     this.playlist = [...this.playlist.slice(0, Math.max(0, this.index + 1)), ...items];
   }
 

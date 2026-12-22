@@ -8,6 +8,7 @@ package settings
 
 import (
 	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -117,10 +118,22 @@ type Hearth struct {
 	URL    string `json:"url"`
 	Key    string `json:"key,omitempty"`
 	KeySet bool   `json:"keySet,omitempty"`
+	// KeyMark tells one stored key from another without giving it away: the
+	// TV sees by it that the Hearth app has sent a new one.
+	KeyMark string `json:"keyMark,omitempty"`
 	// Cats lets Haku and Milo wander across the dashboard; Stay keeps them
 	// there all the time.
 	Cats bool `json:"cats"`
 	Stay bool `json:"catsStay,omitempty"`
+}
+
+// keyMark is a short fingerprint of a key, "" for none.
+func keyMark(key string) string {
+	if key == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte("pidash key mark\n" + key))
+	return hex.EncodeToString(sum[:4])
 }
 
 // Departures settings: the stop, and the minutes it takes to walk there.
@@ -1159,7 +1172,7 @@ func (s *Store) View() View {
 		Departures: Departures{Stop: cfg.Departures.Stop, Walk: cfg.Departures.Walk},
 		Pihole: Pihole{URL: cfg.Pihole.URL, PasswordSet: cfg.Pihole.Password != "", InsecureTLS: cfg.Pihole.InsecureTLS,
 			Lists: !cfg.Pihole.HideLists},
-		Hearth:      Hearth{URL: cfg.Hearth.URL, KeySet: cfg.Hearth.Key != "", Cats: !cfg.Hearth.NoCats, Stay: cfg.Hearth.CatsStay},
+		Hearth:      Hearth{URL: cfg.Hearth.URL, KeySet: cfg.Hearth.Key != "", KeyMark: keyMark(cfg.Hearth.Key), Cats: !cfg.Hearth.NoCats, Stay: cfg.Hearth.CatsStay},
 		TVInputs:    append([]config.TVInput{}, cfg.TV.Inputs...),
 		Radio:       append([]config.RadioStation{}, cfg.Radio...),
 		Apps:        []App{},

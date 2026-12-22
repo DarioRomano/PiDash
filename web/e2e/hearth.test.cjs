@@ -53,6 +53,7 @@ test("Haku & Milo: a tile with the week's quests, a page with the cats, and the 
   assert.equal(await page.evaluate(() => document.querySelectorAll("#hearth .hh-pet img").length), 2, "both cats, as pixel art");
   assert.equal(await page.evaluate(() => document.querySelectorAll("#hearth .hh-quest").length), 3);
   assert.equal(await page.evaluate(() => document.querySelectorAll("#hearth .hh-person").length), 3);
+  assert.match(text, /6 dinners planned \(4 everyday\), 5 cooked, 23 things bought\.\s+Sam was the star with 74 points\./, "how last week went");
   await page.screenshot({ path: process.env.HEARTH_SHOT || "/tmp/pidash-hearth.png" });
   await remote.press("back");
   await page.waitForFunction(() => !document.getElementById("hearth").classList.contains("open"));
@@ -110,11 +111,12 @@ test("a big household with many quests fits on the page, and says what it leaves
     await page.waitForTimeout(700);
     const seen = await page.evaluate(() => {
       const note = document.querySelector("#hearth .hh-note").getBoundingClientRect();
-      const rows = [...document.querySelectorAll("#hearth .hh-quest, #hearth .hh-person, #hearth .hh-lately, #hearth .hh-more")].map((e) => e.getBoundingClientRect());
+      const rows = [...document.querySelectorAll("#hearth .hh-quest, #hearth .hh-person, #hearth .hh-lately, #hearth .hh-recap, #hearth .hh-more")].map((e) => e.getBoundingClientRect());
       return {
         fits: note.bottom <= innerHeight && rows.every((r) => r.bottom <= note.top + 1),
         quests: document.querySelectorAll("#hearth .hh-quest").length,
         people: document.querySelectorAll("#hearth .hh-person").length,
+        recap: document.querySelectorAll("#hearth .hh-recap").length,
         more: [...document.querySelectorAll("#hearth .hh-more")].map((e) => e.textContent),
       };
     });
@@ -123,12 +125,13 @@ test("a big household with many quests fits on the page, and says what it leaves
     return seen;
   };
   await look(); // takes up the new household
-  assert.deepEqual(await look(), { fits: true, quests: 5, people: 5, more: [] });
+  assert.deepEqual(await look(), { fits: true, quests: 5, people: 5, recap: 3, more: [] });
   home.set(many(14, 14));
   await look();
   const crowd = await look();
   assert.equal(crowd.fits, true, JSON.stringify(crowd));
   assert.deepEqual(crowd.more, [`and ${14 - crowd.quests} more`, `and ${14 - crowd.people} more`]);
+  assert.equal(crowd.recap, 0, "last week makes room for the people");
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });
@@ -218,5 +221,72 @@ test("starting the dashboard does not draw every picture of the cats", async () 
   }
   assert.ok(most >= 0, "the function that draws a cat was found");
   assert.ok(most <= 8, `${most} pictures were drawn at the start`);
+  await page.context().close();
+});
+
+test("Hearth's calendar shows in the agenda, in time order and without the dinners", async () => {
+  const { page } = await ready(pi.base);
+  const game = await gameOf(pi.base);
+  const day = (plus) => {
+    const d = new Date();
+    d.setDate(d.getDate() + plus);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  await household(page, {
+    ...game,
+    upcoming: [
+      { kind: "event", date: day(2), until: day(4), allDay: true, title: "Ski trip", icon: "", who: ["Sam"], away: true },
+      { kind: "dinner", date: day(1), allDay: true, title: "Red lentil dal", icon: "" },
+      { kind: "event", date: day(1), allDay: true, title: "Bins out", icon: "🗑️" },
+    ],
+  });
+  await page.reload();
+  await page.waitForFunction(() => /Ski trip/.test(document.getElementById("agenda").textContent), null, { timeout: 20000 });
+  const text = await page.evaluate(() => document.getElementById("agenda").textContent);
+  assert.match(text, /Bins out.*Ski trip \(Sam\)/s);
+  assert.doesNotMatch(text, /lentil/);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("connecting Hearth says so only once the app has sent its key, not when the Pi restarts", async () => {
+  const page = await openPage(pi.base, "/settings");
+  const real = await (await fetch(pi.base + "/api/settings")).json();
+  assert.match(real.hearth.keyMark, /^[0-9a-f]{8}$/);
+  // The Pi as the page sees it: there, away, or with another key.
+  let mark = real.hearth.keyMark;
+  let away = false;
+  let asked = 0;
+  await page.route("**/api/settings", (route) => {
+    asked++;
+    return away ? route.abort() : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, hearth: { ...real.hearth, keyMark: mark } }) });
+  });
+  await page.route("**/api/hearth/pair", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ at: "http://pi", code: ["101", "010", "101"], minutes: 10 }) }));
+  const polls = async (n) => {
+    const from = asked;
+    while (asked < from + n) await page.waitForTimeout(100);
+  };
+  const note = () => page.evaluate(() => document.getElementById("he-pair-note").textContent);
+  await page.evaluate(() => document.getElementById("he-pair-show").click());
+  await page.waitForFunction(() => /works for 10 minutes/.test(document.getElementById("he-pair-note").textContent));
+  await polls(2);
+  away = true;
+  await polls(2);
+  away = false;
+  await polls(3);
+  assert.match(await note(), /works for 10 minutes/, "a restart alone is not a connection");
+  // The same Hearth connected again: only the key is another one.
+  mark = "0badc0de";
+  await page.waitForFunction(() => /^Connected/.test(document.getElementById("he-pair-note").textContent), null, { timeout: 8000 });
+  await page.context().close();
+});
+
+test("a list of photos that could not be fetched is asked for again", async () => {
+  const page = await openPage(pi.base, "/api/config");
+  let asked = 0;
+  await page.route("**/api/photos/playlist*", (route) => (++asked <= 2 ? route.fulfill({ status: 503, body: "busy" }) : route.continue()));
+  await page.goto(pi.base);
+  await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 60000 });
+  assert.ok(asked >= 3, `asked ${asked} times`);
   await page.context().close();
 });
