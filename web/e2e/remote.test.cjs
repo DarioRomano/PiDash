@@ -2089,6 +2089,88 @@ test("the Pi-hole's day on a page of its own; its state in large, and on-screen 
   }
 });
 
+test("a pause of the Pi-hole that runs out does not leave a button highlighted that pauses again", async () => {
+  const own = await startPiDash(APPS + '\n[pihole]\nurl = "http://127.0.0.1:1"\n');
+  try {
+    const { page, remote } = await ready(own.base);
+    let ends = 0; // the pretend Pi-hole's pause runs out here, not after a whole minute
+    await page.route("**/api/pihole", async (route) => {
+      const o = await (await route.fetch()).json();
+      const over = ends && Date.now() / 1000 >= ends;
+      return route.fulfill({ json: { ...o, blocking: over ? "enabled" : o.blocking, until: over ? undefined : ends || o.until } });
+    });
+    await remote.press("select");
+    await focusTile(page, remote, "Pi-hole");
+    await remote.press("select");
+    await page.waitForSelector("#pihole.open .ph-bars");
+    await remote.press("right");
+    await remote.press("select");
+    await page.waitForFunction(() => /ads get through/.test(document.getElementById("pihole").innerText));
+    assert.equal(await page.evaluate(() => document.getElementById("toast").textContent), "Blocking is paused for 1 minute.");
+    await remote.press("right");
+    assert.equal(await page.evaluate(() => document.querySelector("#pihole .ph-button.focused")?.textContent), "Switch blocking on now");
+    ends = Date.now() / 1000 + 2;
+    await page.waitForFunction(() => /Ads are blocked/.test(document.getElementById("pihole").innerText), null, { timeout: 25000 });
+    assert.equal(await page.evaluate(() => document.querySelector("#pihole .ph-button.focused")), null, "nothing is highlighted");
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
+test("a page left open closes when the night comes, but not while it is being read", async () => {
+  const hour = (h) => new Date(Date.now() + h * 3600e3).toTimeString().slice(0, 5);
+  const own = await startPiDash(`night_start = "${hour(-1)}"\nnight_end = "${hour(1)}"\n` + APPS);
+  try {
+    const page = await openPage(own.base);
+    const remote = remoteFor(page, own.base);
+    const night = () => page.evaluate(() => document.getElementById("stage").classList.contains("night"));
+    const open = () => page.evaluate(() => document.getElementById("status-panel").classList.contains("open"));
+    await page.waitForFunction(() => document.getElementById("stage").classList.contains("night"), null, { timeout: 20000 });
+    await remote.press("back"); // wakes the screen
+    await remote.press("select");
+    await focusTile(page, remote, "Status");
+    await remote.press("select");
+    assert.equal(await open(), true);
+    // The clock is put forward rather than waited for; the night is looked at every 15 seconds.
+    const later = (ms) => page.evaluate((ms) => { const was = Date.now; Date.now = () => was.call(Date) + ms; }, ms);
+    await later(90_000);
+    await page.waitForTimeout(16_000);
+    assert.deepEqual([await night(), await open()], [false, true], "still there after a minute and a half");
+    await later(240_000);
+    await page.waitForFunction(() => document.getElementById("stage").classList.contains("night"), null, { timeout: 20000 });
+    assert.equal(await open(), false, "only the dim clock is left");
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
+test("saving settings while the TV shows something else does not make the dashboard draw again", async () => {
+  const own = await startPiDash(APPS + '\n[[tv.inputs]]\nname = "PlayStation"\nport = 2\n', { PIDASH_PRETEND_TV: "1" });
+  try {
+    const json = { "Content-Type": "application/json" };
+    const elsewhere = async () => (await (await fetch(own.base + "/api/status")).json()).tv.elsewhere === true;
+    await fetch(own.base + "/api/tv/input", { method: "POST", headers: json, body: '{"index":0}' });
+    assert.equal(await elsewhere(), true);
+    const starts = () => own.log().split("pidash starting").length;
+    const before = starts();
+    const res = await fetch(own.base + "/api/settings", { method: "PUT", headers: json, body: JSON.stringify({ system: { autoUpdate: false, games: true, gamesPage: false } }) });
+    assert.ok(res.ok, await res.text());
+    let up = false;
+    for (let i = 0; i < 100 && !up; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      up = starts() > before && (await fetch(own.base + "/healthz").then((r) => r.ok, () => false));
+    }
+    assert.ok(up, "PiDash started again with the new settings");
+    assert.equal(await elsewhere(), true, "it still knows");
+  } finally {
+    await own.stop();
+  }
+});
+
 test("the Pi-hole is set up in the settings, with a test, and its lists can be left out", async () => {
   const own = await startPiDash(APPS);
   const http = require("node:http");
@@ -2723,7 +2805,7 @@ test("after an update the TV says once what is new; a first start says nothing",
     const { page, remote } = await ready(own.base);
     const open = () => page.evaluate(() => document.getElementById("whatsnew").classList.contains("open"));
     assert.equal(await open(), false, "nothing is said on a first start");
-    const version = (await (await fetch(own.base + "/api/config")).json()).version;
+    const { version, whats_new: news } = await (await fetch(own.base + "/api/config")).json();
     assert.equal(await page.evaluate(() => localStorage.getItem("pidash-seen-version")), version);
 
     // As if an older version had run here before.
@@ -2732,7 +2814,8 @@ test("after an update the TV says once what is new; a first start says nothing",
     await page.waitForFunction(() => document.getElementById("whatsnew").classList.contains("open"));
     const said = await page.evaluate(() => ({ title: document.querySelector("#whatsnew h2").textContent, lines: [...document.querySelectorAll("#whatsnew li")].map((l) => l.textContent) }));
     assert.equal(said.title, `New in ${version}`);
-    assert.ok(said.lines.length >= 2 && said.lines.some((l) => /2-step verification/.test(l)) && said.lines.some((l) => /pairs new devices/.test(l)), String(said.lines));
+    assert.ok(news.length >= 2);
+    assert.deepEqual(said.lines, news, "what this version brought");
     // Any button closes it, and does nothing else.
     await remote.press("select");
     assert.equal(await open(), false);

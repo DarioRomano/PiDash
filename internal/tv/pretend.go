@@ -46,6 +46,12 @@ func (p *Pretend) Elsewhere() bool {
 	return p.elsewhere
 }
 
+// Sight and SetSight carry what the TV shows over a restart, as for a real one.
+func (p *Pretend) Sight() cec.Sight { return cec.Sight{Elsewhere: p.Elsewhere(), Shown: p.Shown()} }
+
+// SetSight takes up what was known before a restart.
+func (p *Pretend) SetSight(s cec.Sight) { p.setElsewhere(s.Elsewhere) }
+
 func (p *Pretend) note(what string) {
 	p.mu.Lock()
 	p.did = append(p.did, what)

@@ -83,3 +83,140 @@ test("Haku & Milo: a tile with the week's quests, a page with the cats, and the 
   await page.waitForFunction(() => /Quest done: Couch quiz/.test(document.querySelector(".tv-cat-banner")?.textContent ?? ""), null, { timeout: 10000 });
   assert.deepEqual(page.problems, []);
 });
+
+const gameOf = async (base) => (await fetch(base + "/api/hearth")).json();
+/** The page gets this household instead of the pretend one; set() changes it. */
+async function household(page, game) {
+  await page.route("**/api/hearth", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(game) }));
+  return { set: (g) => (game = g) };
+}
+const turnTV = (base) => fetch(base + "/api/tv/input", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"index":0}' });
+const TV = '\n[[tv.inputs]]\nname = "PlayStation"\nport = 2\n';
+
+test("a big household with many quests fits on the page, and says what it leaves out", async () => {
+  const { page, remote } = await ready(pi.base);
+  const game = await gameOf(pi.base);
+  const many = (n, people) => ({
+    ...game,
+    quests: Array.from({ length: n }, (_, i) => ({ ...game.quests[i % 3], title: `Quest ${i + 1}`, done: i === 0 })),
+    members: Array.from({ length: people }, (_, i) => ({ ...game.members[i % 3], id: String(i), name: `Person ${i + 1}` })),
+  });
+  const home = await household(page, many(5, 5));
+  const look = async () => {
+    await remote.press("select");
+    await focusTile(page, remote, "Haku & Milo");
+    await remote.press("select");
+    await page.waitForSelector("#hearth.open .hh-quest");
+    await page.waitForTimeout(700);
+    const seen = await page.evaluate(() => {
+      const note = document.querySelector("#hearth .hh-note").getBoundingClientRect();
+      const rows = [...document.querySelectorAll("#hearth .hh-quest, #hearth .hh-person, #hearth .hh-lately, #hearth .hh-more")].map((e) => e.getBoundingClientRect());
+      return {
+        fits: note.bottom <= innerHeight && rows.every((r) => r.bottom <= note.top + 1),
+        quests: document.querySelectorAll("#hearth .hh-quest").length,
+        people: document.querySelectorAll("#hearth .hh-person").length,
+        more: [...document.querySelectorAll("#hearth .hh-more")].map((e) => e.textContent),
+      };
+    });
+    await page.screenshot({ path: "/tmp/pidash-hearth-big.png" });
+    await remote.press("back");
+    return seen;
+  };
+  await look(); // takes up the new household
+  assert.deepEqual(await look(), { fits: true, quests: 5, people: 5, more: [] });
+  home.set(many(14, 14));
+  await look();
+  const crowd = await look();
+  assert.equal(crowd.fits, true, JSON.stringify(crowd));
+  assert.deepEqual(crowd.more, [`and ${14 - crowd.quests} more`, `and ${14 - crowd.people} more`]);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("quests that finish together, while the TV shows something else, are all told once it is back", async () => {
+  const own = await startPiDash(TV + HEARTH, { PIDASH_PRETEND_TV: "1" });
+  try {
+    const { page, remote } = await ready(own.base);
+    const game = { ...(await gameOf(own.base)) };
+    game.quests = game.quests.map((q) => ({ ...q, done: false }));
+    const home = await household(page, game);
+    const open = async () => {
+      await remote.press("select");
+      await focusTile(page, remote, "Haku & Milo");
+      await remote.press("select");
+      await page.waitForSelector("#hearth.open .hh-quest");
+      await page.waitForTimeout(500);
+    };
+    await open();
+    await remote.press("back");
+    await page.evaluate(() => {
+      window.told = [];
+      const banner = document.querySelector(".tv-cat-banner");
+      new MutationObserver(() => window.told.push(banner.textContent)).observe(banner, { childList: true });
+    });
+    home.set({ ...game, quests: game.quests.map((q) => ({ ...q, done: true })) });
+    await open();
+    await turnTV(own.base);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById("hearth").click()); // closed, without a button of the TV's remote
+    await page.waitForTimeout(5000);
+    assert.deepEqual(await page.evaluate(() => window.told), [], "nothing is told to an empty room");
+    await remote.press("back"); // the remote reaches the Pi: the TV shows it again
+    await page.waitForFunction(() => window.told.length >= 3, null, { timeout: 60000 });
+    assert.deepEqual((await page.evaluate(() => window.told)).map((x) => /Quest done: (.*)! Treat/.exec(x)[1]), game.quests.map((q) => q.title));
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
+test("cats that stay on the screen leave it while the TV shows something else", async () => {
+  const own = await startPiDash(TV + HEARTH + "cats_stay = true\n", { PIDASH_PRETEND_TV: "1" });
+  try {
+    const { page, remote } = await ready(own.base);
+    const there = () =>
+      page.waitForFunction(() => [...document.querySelectorAll("#cats .tv-cat-box")].some((b) => new DOMMatrixReadOnly(getComputedStyle(b).transform).e > 0), null, { timeout: 40000 });
+    await there();
+    await turnTV(own.base);
+    await page.waitForFunction(() => [...document.querySelectorAll("#cats .tv-cat-box")].every((b) => new DOMMatrixReadOnly(getComputedStyle(b).transform).e < -500), null, { timeout: 40000 });
+    // And nothing about them changes until the TV is back.
+    const changes = await page.evaluate(async () => {
+      let n = 0;
+      const o = new MutationObserver((l) => (n += l.length));
+      o.observe(document.getElementById("cats"), { subtree: true, attributes: true, childList: true });
+      await new Promise((r) => setTimeout(r, 6000));
+      o.disconnect();
+      return n;
+    });
+    assert.equal(changes, 0, "the cats rest");
+    await remote.press("back");
+    await there();
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
+test("starting the dashboard does not draw every picture of the cats", async () => {
+  const page = await openPage(pi.base);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
+  await page.reload();
+  await page.waitForTimeout(1500);
+  const { result } = await cdp.send("Profiler.takePreciseCoverage");
+  let most = -1;
+  for (const script of result.filter((s) => /\.js$/.test(s.url))) {
+    const scriptSource = await (await fetch(script.url)).text();
+    // The function that draws one picture is the one that makes the array of its pixels.
+    for (const f of script.functions) {
+      const { startOffset, endOffset, count } = f.ranges[0];
+      if (f.functionName && /new Uint8ClampedArray\(/.test(scriptSource.slice(startOffset, endOffset))) most = Math.max(most, count);
+    }
+  }
+  assert.ok(most >= 0, "the function that draws a cat was found");
+  assert.ok(most <= 8, `${most} pictures were drawn at the start`);
+  await page.context().close();
+});

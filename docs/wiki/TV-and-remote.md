@@ -62,6 +62,14 @@ on = "06:30"
 Either time can be left out. With only `off`, the TV is never switched on by
 itself.
 
+The schedule does not interrupt anyone. At the `on` time a TV that is on
+already is left alone, whatever it shows. At the `off` time the switch-off
+waits while an app runs, while the TV shows another input or one of its own
+apps, and while PiDash cannot tell what the TV shows: a TV switched on with its
+own remote may go straight to Netflix without a word to the Pi. Once a button
+reaches PiDash, the TV goes off after five quiet minutes. If nothing tells
+within six hours, the TV stays on that night.
+
 **What switches the TV on, and what does not.** The TV is switched on by the
 schedule above, by **TV on** or **Show on TV** on the phone remote, and by a
 [game controller being switched on](#game-controller). The dashboard starting

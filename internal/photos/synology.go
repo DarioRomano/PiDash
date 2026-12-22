@@ -131,17 +131,17 @@ var ErrTwoStep = errors.New("NAS login failed: the account uses 2-step verificat
 func loginError(code int) error {
 	switch code {
 	case 400:
-		return errors.New("NAS login failed: wrong username or password")
+		return refusedError{errors.New("NAS login failed: wrong username or password")}
 	case 401:
-		return errors.New("NAS login failed: the account is disabled")
+		return refusedError{errors.New("NAS login failed: the account is disabled")}
 	case 402:
-		return errors.New("NAS login failed: the account has no permission to sign in")
+		return refusedError{errors.New("NAS login failed: the account has no permission to sign in")}
 	case 403, 406:
-		return ErrTwoStep
+		return refusedError{ErrTwoStep}
 	case 404:
-		return errors.New("NAS login failed: the code of 2-step verification was not accepted. A code lasts 30 seconds: type the one the app shows now")
+		return refusedError{errors.New("NAS login failed: the code of 2-step verification was not accepted. A code lasts 30 seconds: type the one the app shows now")}
 	case 407:
-		return errors.New("NAS login failed: this device was blocked after too many failed attempts")
+		return refusedError{errors.New("NAS login failed: this device was blocked after too many failed attempts")}
 	}
 	return fmt.Errorf("NAS login failed (error %d)", code)
 }

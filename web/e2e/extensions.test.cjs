@@ -54,31 +54,28 @@ test("a browser extension from a folder is loaded, and acts only where it says i
 });
 
 // PiDash's own extension: Esc pressed three times quickly, or held, inside a
-// website app asks PiDash to close it. That is how Esc typed through a remote
-// desktop (Raspberry Pi Connect) still leaves an app.
+// website app returns to the dashboard. That is how Esc typed through a remote
+// desktop (Raspberry Pi Connect) still leaves an app. The real PiDash answers
+// here: it takes no requests from other websites, and must take this one.
 test("Esc pressed three times, or held, inside a website app takes the TV back to the dashboard", async () => {
   const { chromium } = require("playwright");
   const { execFileSync } = require("node:child_process");
-  const http = require("node:http");
+  const { startPiDash } = require("./harness.cjs");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pidash-leave-"));
-  // A stand-in PiDash that notes when it is asked to close the app.
-  let stops = 0;
-  const pidash = http.createServer((req, res) => {
-    if (req.method === "POST" && req.url === "/api/apps/stop") stops++;
-    res.writeHead(200, { "Content-Type": "application/json" }).end("{}");
-  });
-  await new Promise((r) => pidash.listen(0, "127.0.0.1", r));
-  const port = pidash.address().port;
-  // The extension as PiDash writes it, for this stand-in's address.
+  const app = (id, more = "") => `[[apps]]\nid = "${id}"\nname = "${id}"\nurl = "https://music.example/"\n${more}`;
+  const pi = await startPiDash(app("film") + app("music", "background = true\n"));
+  const post = (where, body) => fetch(pi.base + where, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const status = async () => (await fetch(pi.base + "/api/apps")).json();
+  // The extension as PiDash writes it, for this PiDash's address.
   execFileSync("go", ["test", "./internal/apps/", "-run", "^TestChromiumAppsLeaveWithEsc$", "-count=1"], {
     cwd: path.join(__dirname, "..", ".."),
     env: { ...process.env, PIDASH_LEAVE_OUT: dir },
   });
   const ext = path.join(dir, "pidash-leave");
-  const bg = path.join(ext, "background.js");
-  fs.writeFileSync(bg, fs.readFileSync(bg, "utf8").replaceAll("127.0.0.1:8080", `127.0.0.1:${port}`));
-  const mf = path.join(ext, "manifest.json");
-  fs.writeFileSync(mf, fs.readFileSync(mf, "utf8").replaceAll("127.0.0.1:8080", `127.0.0.1:${port}`));
+  for (const name of ["background.js", "manifest.json"]) {
+    const file = path.join(ext, name);
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("http://127.0.0.1:8080", pi.base));
+  }
   const browser = await chromium.launchPersistentContext(path.join(dir, "profile"), {
     channel: "chromium",
     args: [`--load-extension=${ext}`, `--disable-extensions-except=${ext}`, "--disable-features=TranslateUI,Translate,DisableLoadExtensionCommandLineSwitch"],
@@ -89,20 +86,27 @@ test("Esc pressed three times, or held, inside a website app takes the TV back t
     );
     const tab = await browser.newPage();
     await tab.goto("https://music.example/");
-    const waitFor = async (n) => {
-      for (let i = 0; i < 50 && stops < n; i++) await tab.waitForTimeout(100);
-      return stops;
+    const start = async (id) => {
+      await post("/api/apps/start", { id });
+      assert.equal((await status()).running, id);
     };
+    const left = async () => {
+      for (let i = 0; i < 50 && (await status()).running; i++) await tab.waitForTimeout(100);
+      return (await status()).running === "";
+    };
+    await start("film");
     // Twice is still the app's own Esc.
     await tab.keyboard.press("Escape");
     await tab.keyboard.press("Escape");
     await tab.waitForTimeout(1600);
-    assert.equal(stops, 0, "two presses are left to the app");
+    assert.equal((await status()).running, "film", "two presses are left to the app");
     // Three in a row leave.
     for (let i = 0; i < 3; i++) await tab.keyboard.press("Escape");
-    assert.equal(await waitFor(1), 1, "three quick presses closed the app");
-    // Held: the keyboard repeats the key until it is let go.
+    assert.ok(await left(), "three quick presses left the app: " + pi.log().slice(-600));
+    // Held: the keyboard repeats the key until it is let go. This app plays
+    // in the background, and carries on behind the dashboard.
     await tab.waitForTimeout(3100);
+    await start("music");
     await tab.evaluate(async () => {
       const key = (type, repeat) => dispatchEvent(new KeyboardEvent(type, { key: "Escape", repeat, bubbles: true }));
       key("keydown", false);
@@ -112,10 +116,11 @@ test("Esc pressed three times, or held, inside a website app takes the TV back t
       }
       key("keyup", false);
     });
-    assert.equal(await waitFor(2), 2, "holding Esc closed the app");
+    assert.ok(await left(), "holding Esc left the app");
+    assert.equal((await status()).background, "music", "the music was not stopped");
   } finally {
     await browser.close();
-    pidash.close();
+    await pi.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

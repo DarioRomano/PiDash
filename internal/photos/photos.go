@@ -160,6 +160,9 @@ type Options struct {
 	VideoMaxBytes int64
 	// Now is the clock, for tests; nil means time.Now.
 	Now func() time.Time
+	// RetryAfter is the first wait before the folders are read again after
+	// nothing could be read; it doubles each time. Zero: 30 seconds.
+	RetryAfter time.Duration
 	// Motion is "whole" to prepare photos for slow movement that never cuts
 	// them off, "fill" for movement over photos that fill the screen, or
 	// "off"/"" for photos that stand still.
@@ -369,8 +372,20 @@ func (s *Service) Run(ctx context.Context) {
 
 	refresh := time.NewTicker(s.opt.Refresh)
 	defer refresh.Stop()
+	fails := 0
 	for {
-		s.index(ctx)
+		err, nothing := s.index(ctx)
+		// A NAS often takes longer to start than the Pi, after a power cut
+		// for one: it is asked again soon, not at the next regular reading.
+		var retry <-chan time.Time
+		if err != nil {
+			fails++
+			if wait := s.retryIn(err, nothing, fails); wait > 0 {
+				retry = time.After(wait)
+			}
+		} else {
+			fails = 0
+		}
 		select {
 		case s.rescan <- struct{}{}:
 		default:
@@ -379,7 +394,9 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-s.reindex:
+			fails = 0
 		case <-refresh.C:
+		case <-retry:
 		}
 	}
 }
@@ -467,7 +484,7 @@ func (s *Service) saveSelection(sel Selection) error {
 
 // index reads the selected folders. If the source cannot be reached the
 // previous photos are kept, so the slideshow keeps running.
-func (s *Service) index(ctx context.Context) {
+func (s *Service) index(ctx context.Context) (failed error, nothing bool) {
 	s.mu.Lock()
 	sel := s.selection
 	s.indexing = true
@@ -485,8 +502,9 @@ func (s *Service) index(ctx context.Context) {
 	switch {
 	case ctx.Err() != nil:
 		s.mu.Unlock()
-		return
+		return nil, false
 	case err != nil && len(items) == 0 && len(sel.Folders) > 0:
+		nothing = true
 		// Nothing could be read at all: keep what we had.
 		s.lastErr = err.Error()
 	default:
@@ -516,6 +534,35 @@ func (s *Service) index(ctx context.Context) {
 		s.opt.Log.Info("photo index", "photos", count, "folders", len(sel.Folders), "took", time.Since(start).Round(time.Millisecond))
 	}
 	s.notify()
+	return err, nothing
+}
+
+// refusedError is an answer that asking again does not change: a wrong
+// password, a missing code. Repeating it could get the Pi blocked by the NAS.
+type refusedError struct{ error }
+
+func (e refusedError) Unwrap() error { return e.error }
+
+// retryIn says how long to wait before reading the folders again after the
+// given number of failures in a row; 0 leaves it to the regular reading.
+func (s *Service) retryIn(err error, nothing bool, fails int) time.Duration {
+	var refused refusedError
+	if errors.As(err, &refused) {
+		return 0
+	}
+	wait, most := s.opt.RetryAfter, 10*time.Minute
+	if wait <= 0 {
+		wait = 30 * time.Second
+	}
+	if !nothing {
+		// Some folders were read, and reading them all is more work: a
+		// folder that is gone for good is not worth it often.
+		wait, most = 10*wait, s.opt.Refresh
+	}
+	for i := 1; i < fails && wait < most; i++ {
+		wait *= 2
+	}
+	return min(wait, most)
 }
 
 // collect walks the selected folders. It returns what it found together with

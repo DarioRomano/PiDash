@@ -264,12 +264,15 @@ function updateSuspended() {
 
 const night: Night = new Night($("#dim"), (now) => {
   stage.classList.toggle("night", now);
-  if (now) {
-    rail.close();
-    weather.close();
-  }
+  // Whatever was left open would shine through the night.
+  if (now) closePages();
   updateSuspended();
-});
+}, () => stage.classList.contains("panel-open") || menu.isOpen || radar.isOpen);
+
+/** Closes everything that is open over the dashboard. */
+function closePages() {
+  for (const page of [menu, gridPage, radar, piholePage, hearthPage, weather, statusPanel, wifiPanel, photoInfo, places, quiz, whatsNew, help, rail, photoBar]) page.close();
+}
 
 // --- Weather ------------------------------------------------------------------
 
@@ -370,7 +373,7 @@ const piholePage: PiholePage = new PiholePage(
 // --- Hearth: the household's game, and Haku and Milo --------------------------------
 
 const tvCats = new TVCats($("#cats"), () =>
-  night.now || appsStatus.running !== "" || stage.classList.contains("panel-open") || stage.classList.contains("rail-open") || document.visibilityState !== "visible",
+  night.now || tvAsleep || tvElsewhere || menu.isOpen || radar.isOpen || appsStatus.running !== "" || stage.classList.contains("panel-open") || stage.classList.contains("rail-open") || document.visibilityState !== "visible",
 );
 const hearthPage: HearthPage = new HearthPage(
   $("#hearth"),
@@ -1321,7 +1324,7 @@ connect("/events", {
   onOpen: (what) => {
     if (what.page !== "games" || !gamesOnPage || games().length === 0 || appsStatus.running !== "" || gridShows === "games") return;
     night.wake();
-    for (const page of [menu, radar, piholePage, hearthPage, weather, statusPanel, wifiPanel, photoInfo, places, quiz, whatsNew, help, rail, photoBar]) page.close();
+    closePages();
     openGames();
   },
   onWaking: (pc) => toast(t("Waking {name}. This can take a minute.", { name: pc.name }), 60000),

@@ -82,6 +82,8 @@ export class PiholePage {
   private locale: string | undefined;
   /** The button that is highlighted, -1 for none: OK alone changes nothing. */
   private at = -1;
+  /** Whether it was blocking when the buttons were last drawn: other buttons mean another highlight. */
+  private wasOn: boolean | null = null;
   private buttons: { el: HTMLButtonElement; run: () => void }[] = [];
   private countdown = 0;
   private busy = false;
@@ -235,7 +237,7 @@ export class PiholePage {
       }
       this.last = (await res.json()) as PiholeOverview;
       this.onChange();
-      toast(minutes < 0 ? t("Ads are blocked again.") : minutes === 0 ? t("Blocking is paused until it is switched on again.") : t("Blocking is paused for {n} minutes.", { n: minutes }), 5000);
+      toast(minutes < 0 ? t("Ads are blocked again.") : minutes === 0 ? t("Blocking is paused until it is switched on again.") : minutes === 1 ? t("Blocking is paused for 1 minute.") : t("Blocking is paused for {n} minutes.", { n: minutes }), 5000);
     } catch {
       toast(UNREACHABLE, 6000);
     } finally {
@@ -257,6 +259,9 @@ export class PiholePage {
   /** The state, large, and the buttons that change it. */
   private control(o: PiholeOverview): HTMLElement {
     const on = o.blocking === "enabled";
+    // A pause that ran out: the highlight does not pass to a button that pauses.
+    if (this.wasOn !== on) this.at = -1;
+    this.wasOn = on;
     const box = el("section", `ph-control ${on ? "ph-on" : "ph-off"}`);
     const banner = el("div", "ph-banner");
     banner.append(el("span", "ph-dot"));

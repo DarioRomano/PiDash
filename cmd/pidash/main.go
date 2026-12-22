@@ -319,6 +319,22 @@ func main() {
 	// presses anything for it: from an app, or from a phone.
 	var speakers *receivers.Service
 	tvOpts.Busy = func() bool { return appManager.Status().Background != "" || (speakers != nil && speakers.Playing()) }
+	// What the TV shows is remembered over a restart, in the folder that is
+	// emptied when the Pi starts.
+	var sight interface {
+		Sight() cec.Sight
+		SetSight(cec.Sight)
+	} = cecControl
+	if pretendTV != nil {
+		sight = pretendTV
+	}
+	sightPath := ""
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		sightPath = filepath.Join(dir, "pidash-tv.json")
+		if was, ok := cec.ReadSight(sightPath, time.Now()); ok {
+			sight.SetSight(was)
+		}
+	}
 	tvService := tv.New(tvOpts)
 	// What the TV says over HDMI tells whether anyone can see the dashboard.
 	cecControl.OnTVStandby = tvService.NoteStandby
@@ -617,6 +633,11 @@ func main() {
 
 	log.Info("pidash starting", "version", version, "config", *cfgPath)
 	err = srv.Run(ctx)
+	if sightPath != "" {
+		if err := cec.WriteSight(sightPath, sight.Sight(), time.Now()); err != nil {
+			log.Warn("what the TV shows could not be kept over the restart", "err", err)
+		}
+	}
 	// The speakers for phones end with this program, also when it starts
 	// itself anew: left running, they would be in their successors' way.
 	stop()

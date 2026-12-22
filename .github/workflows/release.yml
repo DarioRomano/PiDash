@@ -55,6 +55,7 @@ jobs:
               exit 1
             fi
           fi
+          bash scripts/check-whatsnew.sh "$TAG"
 
       - uses: actions/setup-go@v5
         with:

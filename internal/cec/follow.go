@@ -1,7 +1,9 @@
 package cec
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"sync/atomic"
 	"time"
 )
@@ -122,6 +124,57 @@ func (s *sight) forget() {
 	if s.elsewhere.Swap(false) || was {
 		s.tell()
 	}
+}
+
+// Sight is what is known about what the TV shows, to carry over a restart of
+// PiDash (saving settings, an update): the TV says it only when it changes.
+type Sight struct {
+	Elsewhere bool      `json:"elsewhere"`
+	Shown     bool      `json:"shown"`
+	Left      int64     `json:"left,omitempty"`
+	Back      int64     `json:"back,omitempty"`
+	At        time.Time `json:"at"`
+}
+
+// Sight returns what is known now.
+func (c *Controller) Sight() Sight {
+	return Sight{Elsewhere: c.seen.elsewhere.Load(), Shown: c.seen.shown.Load(), Left: c.seen.left.Load(), Back: c.seen.back.Load()}
+}
+
+// SetSight takes up what was known before a restart. Call it before Follow.
+func (c *Controller) SetSight(s Sight) {
+	c.seen.elsewhere.Store(s.Elsewhere)
+	c.seen.shown.Store(s.Shown)
+	c.seen.left.Store(s.Left)
+	c.seen.back.Store(s.Back)
+}
+
+// WriteSight keeps s in a file, noting the time.
+func WriteSight(path string, s Sight, now time.Time) error {
+	s.At = now
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o600)
+}
+
+// ReadSight reads what WriteSight kept, once: the file is removed. It is
+// believed for a short while only, as nobody listened to the TV meanwhile.
+func ReadSight(path string, now time.Time) (Sight, bool) {
+	var s Sight
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return s, false
+	}
+	_ = os.Remove(path)
+	if json.Unmarshal(data, &s) != nil {
+		return Sight{}, false
+	}
+	if age := now.Sub(s.At); age < 0 || age > 2*time.Minute {
+		return Sight{}, false
+	}
+	return s, true
 }
 
 // handle takes one received message and returns the messages to send in

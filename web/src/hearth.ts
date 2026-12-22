@@ -110,6 +110,7 @@ const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 const SCALE = 3;
 const PAD = 10; // room kept clear around every piece of information, px
 const STEP = 16; // how finely spots along a surface are tried, px
+const MAX_NEWS = 8; // pieces of news kept while nobody can see them
 const JUMP = 0.9; // px per ms, up or down
 
 type Box = { l: number; t: number; r: number; b: number };
@@ -118,26 +119,10 @@ const overlaps = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t 
 const grow = (a: Box, d: number): Box => ({ l: a.l - d, t: a.t - d, r: a.r + d, b: a.b + d });
 
 /**
- * The drawn pixels of both cats over every pose and outfit (facing either
- * way): a cat is as big as it looks, a crown or a hat included.
+ * How much of the picture a cat takes up, over every pose and outfit and
+ * facing either way: all of it, a crown at the top and a tail at the side.
  */
-const shape = (() => {
-  let x0 = W, x1 = 0, y0 = H, y1 = 0;
-  for (const name of ["haku", "milo"] as CatName[])
-    for (const pose of Object.keys(FRAMES) as Pose[])
-      for (let f = 0; f < FRAMES[pose]; f++) for (const outfit of [null, ...OUTFITS]) {
-        const px = drawCat(name, pose, f, outfit);
-        for (let y = 0; y < H; y++)
-          for (let x = 0; x < W; x++)
-            if (px[(y * W + x) * 4 + 3]) {
-              x0 = Math.min(x0, x, W - 1 - x);
-              x1 = Math.max(x1, x, W - 1 - x);
-              y0 = Math.min(y0, y);
-              y1 = Math.max(y1, y);
-            }
-      }
-  return { left: x0 * SCALE, right: (x1 + 1) * SCALE, top: y0 * SCALE, foot: (y1 + 1) * SCALE };
-})();
+const shape = { left: 0, right: W * SCALE, top: 0, foot: H * SCALE };
 
 /** Where a cat standing at p is drawn; with talk (a bubble's width), also its speech bubble. */
 function catBox(p: Pt, talk = 0): Box {
@@ -337,6 +322,9 @@ export class TVCats {
   private nextWander = 0;
   private moving = false;
   private lounger = 0;
+  // News that waits for its turn, and whether it is being told.
+  private news: string[] = [];
+  private telling = false;
 
   constructor(private root: HTMLElement, private quiet: () => boolean) {
     for (const s of [this.milo, this.haku]) {
@@ -778,19 +766,29 @@ export class TVCats {
     }
   }
 
-  /** Waits until nothing is open on the screen (at most half an hour); false if it never is. */
-  private async calm() {
-    for (let i = 0; i < 900 && this.quiet(); i++) await sleep(2000);
-    return !this.quiet();
-  }
-
   /**
    * Both cats parade across with news, e.g. a quest the household finished.
-   * It waits until nothing is open, so neither the news nor the cats cover a page.
+   * It waits until nothing is open, so neither the news nor the cats cover a
+   * page, until somebody can see it, and until the news before it is told.
    */
   async celebrate(text: string) {
     if (!this.enabled) return;
-    if (!(await this.calm()) || this.playing) return;
+    this.news.push(text);
+    if (this.news.length > MAX_NEWS) this.news.shift();
+    if (this.telling) return;
+    this.telling = true;
+    try {
+      while (this.news.length) {
+        if (!this.enabled) this.news = [];
+        else if (this.quiet() || this.playing) await sleep(2000);
+        else await this.parade(this.news.shift()!);
+      }
+    } finally {
+      this.telling = false;
+    }
+  }
+
+  private async parade(text: string) {
     this.start();
     try {
       this.banner.textContent = text;
@@ -976,7 +974,8 @@ export class HearthPage {
     page.append(pets);
 
     const cols = el("div", "hh-cols");
-    const quests = el("div", "hh-quests");
+    // More than three quests stand in two columns.
+    const quests = el("div", "hh-quests" + (g.quests.length > 3 ? " many" : ""));
     quests.append(el("h3", "", t("This week's quests")));
     for (const q of g.quests) {
       const row = el("div", "hh-quest" + (q.done ? " done" : ""));
@@ -1010,6 +1009,32 @@ export class HearthPage {
     page.append(cols);
     page.append(el("p", "hh-note", t("Right answers in the photo quiz count towards the quests.")));
     this.root.replaceChildren(page);
+    this.fit(cols, quests, people, lately);
+  }
+
+  /** What does not fit on the screen is left out, and counted, rather than cut off. */
+  private fit(cols: HTMLElement, quests: HTMLElement, people: HTMLElement, lately: HTMLElement) {
+    const tooTall = (column: HTMLElement) => column.lastElementChild!.getBoundingClientRect().bottom > cols.getBoundingClientRect().bottom + 1;
+    const shorten = (column: HTMLElement, rows: string) => {
+      let more: HTMLElement | null = null;
+      let hidden = 0;
+      while (tooTall(column)) {
+        const all = column.querySelectorAll(rows);
+        if (all.length <= 1) return;
+        all[all.length - 1].remove();
+        hidden++;
+        more ??= column.appendChild(el("div", "hh-small hh-more"));
+        more.textContent = t("and {n} more", { n: hidden });
+      }
+    };
+    // Finished quests make room first.
+    if (tooTall(quests)) for (const q of quests.querySelectorAll(".hh-quest.done")) quests.append(q);
+    shorten(quests, ".hh-quest");
+    if (tooTall(people)) {
+      people.querySelector(".hh-lately-title")?.remove();
+      lately.remove();
+    }
+    shorten(people, ".hh-person");
   }
 }
 

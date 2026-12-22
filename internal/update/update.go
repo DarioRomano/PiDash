@@ -56,7 +56,9 @@ type Options struct {
 	// For tests.
 	LatestURL string
 	Now       func() time.Time
-	Run       func(script string) error
+	// Run starts the updater. What it returns ends, with or without an
+	// error, when the updater has ended.
+	Run func(script string) (<-chan error, error)
 }
 
 // Service checks for releases and installs them.
@@ -67,6 +69,8 @@ type Service struct {
 	latest     string
 	lastErr    string
 	installing bool
+	// failed is when an update last failed: the next try by itself waits.
+	failed time.Time
 }
 
 // New returns an updater.
@@ -165,13 +169,25 @@ func (s *Service) Install() error {
 	s.installing = true
 	s.mu.Unlock()
 	s.opt.Log.Info("installing an update", "from", s.opt.Current)
-	if err := s.opt.Run(s.opt.Script); err != nil {
-		s.mu.Lock()
-		s.installing, s.lastErr = false, "The update could not be started: "+err.Error()
-		s.mu.Unlock()
+	ended, err := s.opt.Run(s.opt.Script)
+	if err != nil {
+		s.fail("The update could not be started: " + err.Error())
 		return err
 	}
+	// The updater restarts this program when it is done. If it ends and this
+	// program is still here, it did not get that far.
+	go func() {
+		err := <-ended
+		s.opt.Log.Warn("the update did not go through", "err", err)
+		s.fail("The update did not go through; PiDash carries on with " + s.opt.Current + ". Try again later. What went wrong is in the log: journalctl --user -u pidash-update")
+	}()
 	return nil
+}
+
+func (s *Service) fail(why string) {
+	s.mu.Lock()
+	s.installing, s.lastErr, s.failed = false, why, s.opt.Now()
+	s.mu.Unlock()
 }
 
 // Run looks for a new release shortly after start and then every few hours.
@@ -204,20 +220,26 @@ func (s *Service) Run(ctx context.Context) {
 
 func (s *Service) shouldInstall(now time.Time) bool {
 	st := s.Status()
+	s.mu.Lock()
+	failed := s.failed
+	s.mu.Unlock()
+	if !failed.IsZero() && now.Sub(failed) < 12*time.Hour {
+		return false // tried this night; the next one is soon enough
+	}
 	return s.opt.Auto && st.Available && !st.Installing && now.Hour() >= 3 && now.Hour() < 5 && !s.opt.Busy()
 }
 
 // runDetached starts the updater outside this program, which the updater is
 // about to stop and replace. PIDASH_UNATTENDED tells it nobody can answer a
 // password prompt.
-func runDetached(script string) error {
+func runDetached(script string) (<-chan error, error) {
 	// As a unit of its own it survives the restart of the PiDash service and
 	// its output lands in the journal.
 	if _, err := exec.LookPath("systemd-run"); err == nil {
 		err := exec.Command("systemd-run", "--user", "--collect", "--quiet", "--unit=pidash-update",
 			"--setenv=PIDASH_UNATTENDED=1", "--", "bash", script).Run()
 		if err == nil {
-			return nil
+			return unitEnds("pidash-update"), nil
 		}
 	}
 	// Without a systemd session: a process of its own session, which is not
@@ -225,10 +247,28 @@ func runDetached(script string) error {
 	cmd := exec.Command("setsid", "bash", script)
 	cmd.Env = append(os.Environ(), "PIDASH_UNATTENDED=1")
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("the updater could not be started: %w", err)
+		return nil, fmt.Errorf("the updater could not be started: %w", err)
 	}
-	go func() { _ = cmd.Wait() }()
-	return nil
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	return ended, nil
+}
+
+// unitEnds looks after a user unit until it no longer runs.
+func unitEnds(unit string) <-chan error {
+	ended := make(chan error, 1)
+	go func() {
+		for {
+			time.Sleep(3 * time.Second)
+			out, err := exec.Command("systemctl", "--user", "is-active", unit).Output()
+			switch strings.TrimSpace(string(out)) {
+			case "inactive", "failed", "unknown":
+				ended <- err
+				return
+			}
+		}
+	}()
+	return ended
 }
 
 // parse reads a release version like "v1.2.3". Anything else, such as a

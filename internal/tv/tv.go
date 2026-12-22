@@ -149,7 +149,8 @@ type Service struct {
 
 	mu         sync.Mutex
 	lastTick   time.Time
-	pendingOff bool      // the switch-off time has passed but an app was running
+	pendingOff bool      // the switch-off time has passed but someone was, or may be, watching
+	unsure     bool      // it was held back because it is not known what the TV shows
 	standbyAt  time.Time // when we last sent the TV to standby; zero if we did not
 	asleep     bool
 	onChange   func(Status)
@@ -270,9 +271,11 @@ func (s *Service) Step(ctx context.Context, now time.Time) {
 	passed := func(c *Clock) bool { return c != nil && !first && c.last(now).After(last) }
 	turnOn, turnOff := passed(s.opt.On), passed(s.opt.Off)
 	if turnOff {
-		s.pendingOff = true
+		s.pendingOff, s.unsure = true, false
 	}
-	if turnOn {
+	// A switch-off that could not happen all night is not made up for the
+	// next day, when the TV is being used again.
+	if turnOn || (s.pendingOff && s.opt.Off != nil && now.Sub(s.opt.Off.last(now)) >= holdOff) {
 		s.pendingOff = false
 	}
 	pending := s.pendingOff
@@ -306,6 +309,7 @@ func (s *Service) Step(ctx context.Context, now time.Time) {
 		idleNotice = true
 	}
 	idleStatus, tell := s.statusLocked(), s.onChange
+	asleep, lastActivity, unsure := s.asleep, s.lastActivity, s.unsure
 	s.mu.Unlock()
 	if idleNotice {
 		s.opt.Log.Info("nobody has pressed anything for a while: the TV is switched off in a minute")
@@ -330,15 +334,28 @@ func (s *Service) Step(ctx context.Context, now time.Time) {
 
 	switch {
 	case turnOn:
-		s.opt.Log.Info("tv schedule: switching the TV on")
-		if err := s.setPower(ctx, true, now); err != nil {
-			s.opt.Log.Warn("tv schedule: switch on failed", "err", err)
-		}
+		s.scheduledOn(ctx, now, elsewhere)
 		return
 	case pending:
 		if s.opt.AppRunning() || elsewhere {
 			// Someone is watching, here or on another of the TV's inputs:
 			// try again on the following checks.
+			return
+		}
+		if unknown && !asleep {
+			// Someone may be: a TV switched on with its own remote can go
+			// straight to one of its own apps without a word to the Pi.
+			s.mu.Lock()
+			s.unsure = true
+			s.mu.Unlock()
+			if !unsure {
+				s.opt.Log.Info("tv schedule: not known what the TV shows, so it stays on until it is")
+			}
+			return
+		}
+		if unsure && !asleep && now.Sub(lastActivity) < settled {
+			// What told that the TV shows the Pi was a button, just now:
+			// whoever pressed it is not to have the TV go off in their face.
 			return
 		}
 		s.mu.Lock()
@@ -389,6 +406,38 @@ func (s *Service) Step(ctx context.Context, now time.Time) {
 		}
 		s.opt.Log.Info("tv power changed", "asleep", st.Asleep)
 		fn(st)
+	}
+}
+
+// holdOff is how long after its time a scheduled switch-off that had to wait
+// is still carried out; settled how long nobody must have pressed a button
+// when it waited because it was not known what the TV shows.
+const (
+	holdOff = 6 * time.Hour
+	settled = 5 * time.Minute
+)
+
+// scheduledOn switches the TV on at the scheduled time. A TV that is on
+// already is left alone: whoever watches something on it is not to have the
+// picture taken away. A TV that does not say is switched on, unless it is
+// known to show something else.
+func (s *Service) scheduledOn(ctx context.Context, now time.Time, elsewhere bool) {
+	power, _ := s.opt.TV.PowerStatus(ctx)
+	if power == cec.PowerOn || (power != cec.PowerStandby && elsewhere) {
+		s.opt.Log.Info("tv schedule: the TV is on already")
+		s.mu.Lock()
+		was := s.asleep
+		s.asleep, s.standbyAt = false, time.Time{}
+		st, fn := s.statusLocked(), s.onChange
+		s.mu.Unlock()
+		if was {
+			fn(st)
+		}
+		return
+	}
+	s.opt.Log.Info("tv schedule: switching the TV on")
+	if err := s.setPower(ctx, true, now); err != nil {
+		s.opt.Log.Warn("tv schedule: switch on failed", "err", err)
 	}
 }
 

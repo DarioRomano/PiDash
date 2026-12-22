@@ -256,8 +256,8 @@ Through a remote desktop, such as Raspberry Pi Connect or VNC, keys go
 straight to the app's window, past the devices PiDash listens to. So that Esc
 still leaves an app there, PiDash gives every website app that runs in
 Chromium a small extension of its own: **holding Esc for two seconds, or
-pressing it three times quickly**, closes the app as well. The first two
-presses still reach the website. It takes its timing from `app_exit_hold`
+pressing it three times quickly**, returns to the dashboard as Back does. The
+first two presses still reach the website. It takes its timing from `app_exit_hold`
 and `app_exit_presses` below (a hold of `0s` leaves only the presses); with
 both off it is left out. Programs and websites
 in Firefox do not get it: from a remote desktop, use **Back to dashboard** on

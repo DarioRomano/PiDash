@@ -347,6 +347,7 @@ func New(cfg config.Config, log *slog.Logger, static fs.FS, d Deps) *Server {
 	s.mux.HandleFunc("GET /api/apps", s.handleApps)
 	s.mux.HandleFunc("POST /api/apps/start", s.handleAppStart)
 	s.mux.HandleFunc("POST /api/apps/stop", s.handleAppStop)
+	s.mux.HandleFunc("POST "+apps.LeavePath, s.handleAppLeave)
 	s.mux.HandleFunc("POST /api/apps/order", s.handleAppOrder)
 	s.mux.HandleFunc("GET /api/apps/{id}/icon", s.handleAppIcon)
 	s.mux.HandleFunc("GET /api/presets/{id}/icon", s.handlePresetIcon)
@@ -814,6 +815,17 @@ func (s *Server) handleAppOrder(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAppStop(w http.ResponseWriter, r *http.Request) {
 	if err := s.apps.Stop(r.Context()); err != nil {
 		s.log.Error("app stop", "err", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, s.apps.Status())
+}
+
+// handleAppLeave returns to the dashboard as the remote's Back does: an app
+// that plays in the background carries on behind it.
+func (s *Server) handleAppLeave(w http.ResponseWriter, r *http.Request) {
+	if err := s.apps.Leave(r.Context()); err != nil {
+		s.log.Error("app leave", "err", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

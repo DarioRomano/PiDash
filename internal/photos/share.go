@@ -150,7 +150,7 @@ func shareError(err error, doing string) error {
 	switch {
 	case errors.Is(err, fs.ErrPermission) || strings.Contains(text, "logon") || strings.Contains(text, "password") ||
 		strings.Contains(text, "denied") || strings.Contains(text, "account"):
-		return fmt.Errorf("%s: the user name or password is not accepted, or this user may not read the share", doing)
+		return refusedError{fmt.Errorf("%s: the user name or password is not accepted, or this user may not read the share", doing)}
 	case errors.Is(err, fs.ErrNotExist) || strings.Contains(text, "bad network name") || strings.Contains(text, "not found") ||
 		strings.Contains(text, "no such") || strings.Contains(text, "does not exist"):
 		return fmt.Errorf("%s: there is no such share or folder", doing)

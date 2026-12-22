@@ -49,7 +49,7 @@ func newService(t *testing.T, current string, tag *string, auto bool) (*Service,
 		Current: current, Auto: auto, Script: script, LatestURL: release(t, tag),
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now: func() time.Time { return now }, Busy: func() bool { return busy },
-		Run: func(script string) error { ran = append(ran, script); return nil },
+		Run: func(script string) (<-chan error, error) { ran = append(ran, script); return make(chan error), nil },
 	})
 	return s, &ran, &now, &busy
 }

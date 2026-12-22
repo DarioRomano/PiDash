@@ -97,7 +97,7 @@ func (m *Immich) do(ctx context.Context, method, path string, body any, limit in
 	}
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return nil, "", errors.New("the Immich server does not accept the API key, or the key may not read this")
+		return nil, "", refusedError{errors.New("the Immich server does not accept the API key, or the key may not read this")}
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, "", fmt.Errorf("the Immich server does not know %s: is the address right, and Immich recent enough?", path)
 	case resp.StatusCode < 200 || resp.StatusCode > 299:

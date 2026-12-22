@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"os"
 	"strings"
+
+	"github.com/DarioRomano/PiDash/internal/apps"
 )
 
 // PiDash answers anyone on the home network: that is how the phone remote
@@ -78,6 +80,14 @@ func sameSite(r *http.Request, dev bool) bool {
 	return err == nil && u.Host != "" && strings.EqualFold(u.Host, r.Host)
 }
 
+// fromLeaveExtension reports whether a request is the one thing PiDash's own
+// browser extension asks for: leaving the website app it runs in. A page
+// cannot claim the extension's origin, the browser writes it.
+func fromLeaveExtension(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == apps.LeavePath && fromThisPi(r) &&
+		r.Header.Get("Origin") == apps.LeaveOrigin()
+}
+
 // contentPolicy tells the browser what PiDash's pages may load: their own
 // scripts and nothing else that runs. Sound and video may come from anywhere,
 // since radio stations do; pictures only from the Pi.
@@ -92,7 +102,7 @@ func (s *Server) guarded(next http.Handler) http.Handler {
 			http.Error(w, "PiDash does not answer to this name. Open it by the Pi's address or its name on your home network; other names can be allowed with server.names in config.toml.", http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !sameSite(r, s.dev) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !sameSite(r, s.dev) && !fromLeaveExtension(r) {
 			s.log.Warn("refused a request made by another website", "path", r.URL.Path, "origin", r.Header.Get("Origin"), "from", r.RemoteAddr)
 			http.Error(w, "this request was made by another website, not by PiDash's own pages", http.StatusForbidden)
 			return

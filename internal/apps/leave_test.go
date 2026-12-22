@@ -42,8 +42,8 @@ func TestChromiumAppsLeaveWithEsc(t *testing.T) {
 		t.Fatalf("extensions = %v, want PiDash's own", exts)
 	}
 	bg, _ := os.ReadFile(filepath.Join(exts[0], "background.js"))
-	if !strings.Contains(string(bg), `"http://127.0.0.1:8080/api/apps/stop"`) {
-		t.Errorf("background.js does not ask PiDash to stop the app:\n%s", bg)
+	if !strings.Contains(string(bg), `"http://127.0.0.1:8080/api/apps/leave"`) {
+		t.Errorf("background.js does not ask PiDash to leave the app:\n%s", bg)
 	}
 	js, _ := os.ReadFile(filepath.Join(exts[0], "leave.js"))
 	if !strings.Contains(string(js), "HOLD = 2000, PRESSES = 3") {
