@@ -174,6 +174,11 @@ keyboard and a terminal to find out:
   not show up never reached the Pi: the TV is not passing it on.
 - **Content**: where photos come from and how many there are, and when the
   weather and the calendar were last fetched, or why that failed.
+- **TV schedule**, if the TV has a time to go off or on: the last five things
+  the [schedule](TV-and-remote#tv-power-schedule) decided and why, newest
+  first, such as "Fri 23:30 not switched off yet: an app is running". There is
+  a new line when something changes, not for every check. The list starts anew
+  when PiDash starts; the file described below has the last twenty.
 - **Recent problems**: the latest warnings and errors since PiDash started,
   the same lines `journalctl --user -u pidash` would show.
 

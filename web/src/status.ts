@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { language, t } from "./i18n";
 import type { Action, SystemState } from "./types";
 
 /** What GET /api/status answers. */
@@ -6,7 +6,7 @@ interface StatusReport {
   version: string;
   started: number;
   update?: { latest?: string; available: boolean; auto: boolean; possible: boolean; installing: boolean; error?: string };
-  tv?: { control: boolean; asleep: boolean; off?: string; on?: string; sleepAt?: string; elsewhere?: boolean; unknown?: boolean; leftAt?: string; backAt?: string };
+  tv?: { control: boolean; asleep: boolean; off?: string; on?: string; sleepAt?: string; elsewhere?: boolean; unknown?: boolean; leftAt?: string; backAt?: string; history: { at: string; what: string }[] };
   remote?: { devices: string[]; last?: { device: string; key: string; action?: string; at: string }; keys?: string; focus: boolean };
   photos?: { source: string; count: number; indexing: boolean; hidden: number; error?: string };
   sources: { name: string; updatedAt: string; stale: boolean; error?: string }[];
@@ -17,6 +17,22 @@ interface StatusReport {
 }
 
 type Mark = "ok" | "warn" | "none";
+
+/** What the TV schedule can have decided (internal/tv/history.go). */
+const DECISIONS: Record<string, string> = {
+  on: "switched on",
+  "on-failed": "could not be switched on",
+  "already-on": "left alone: it was on already",
+  off: "switched off",
+  "already-off": "switched off, though it was in standby already",
+  "off-failed": "could not be switched off",
+  "wait-app": "not switched off yet: an app is running",
+  "wait-other": "not switched off yet: the TV shows something else",
+  "wait-unknown": "not switched off yet: it is not known what the TV shows",
+  "wait-button": "not switched off yet: a button was pressed a moment ago",
+  "gave-up": "given up: the TV stays on that night",
+  "by-hand": "no longer waiting: the TV was switched from the phone",
+};
 
 const SOURCE_NAMES: Record<string, string> = { weather: "Weather", calendar: "Calendar", home: "Home Assistant" };
 
@@ -307,22 +323,44 @@ export class StatusPanel {
     }
     if (r) row(content, "Apps", r.apps.error ?? t("{n} in the app row", { n: r.apps.count }), r.apps.error ? "warn" : "ok");
 
-    const trouble = section("Recent problems");
-    const lines = [...(r?.notices ?? []).map((text) => ({ when: "", text })), ...(r?.problems ?? []).slice(0, 7).map((p) => ({ when: ago(Date.parse(p.time)), text: p.count > 1 ? `${p.text} (×${p.count})` : p.text }))];
-    if (this.failed && !r) trouble.appendChild(el("p", "status-none", "The PiDash backend is not reachable."));
-    else if (lines.length === 0) trouble.appendChild(el("p", "status-none", r ? "None since PiDash started." : "Loading…"));
-    for (const line of lines) {
+    const line = (into: HTMLElement, when: string, text: string) => {
       const p = el("p", "status-problem");
       p.dataset.noTranslate = "";
-      if (line.when) p.appendChild(el("span", "status-when", line.when));
-      p.appendChild(document.createTextNode(line.text));
-      trouble.appendChild(p);
+      if (when) p.appendChild(el("span", "status-when", when));
+      p.appendChild(document.createTextNode(text));
+      into.appendChild(p);
+    };
+
+    // What the timetable did and why, for the morning after: only the state
+    // of this moment is under "TV and remote".
+    const schedule = section("TV schedule");
+    const decided = (r?.tv?.history ?? []).slice(0, 5);
+    for (const d of decided) {
+      // The time as the timetable has it, "23:30": the two are compared.
+      const at = new Date(d.at);
+      const time = [at.getHours(), at.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+      line(schedule, `${at.toLocaleDateString(language(), { weekday: "short" })} ${time}`, t(DECISIONS[d.what] ?? d.what));
     }
+    if (decided.length === 0) schedule.appendChild(el("p", "status-none", "Nothing decided since PiDash started."));
+
+    // Without times to keep to there is nothing to decide, and all the room
+    // is for the problems. The page does not scroll: what is not listed is
+    // still in the file that OK saves.
+    const timed = !!(r?.tv?.off || r?.tv?.on);
+    const room = !timed ? 7 : decided.length > 2 ? 4 : 5;
+
+    const trouble = section("Recent problems");
+    const lines = [...(r?.notices ?? []).map((text) => ({ when: "", text })), ...(r?.problems ?? []).slice(0, room).map((p) => ({ when: ago(Date.parse(p.time)), text: p.count > 1 ? `${p.text} (×${p.count})` : p.text }))];
+    if (this.failed && !r) trouble.appendChild(el("p", "status-none", "The PiDash backend is not reachable."));
+    else if (lines.length === 0) trouble.appendChild(el("p", "status-none", r ? "None since PiDash started." : "Loading…"));
+    for (const l of lines) line(trouble, l.when, l.text);
 
     const left = el("div", "status-col");
     left.append(pi, tv);
     const right = el("div", "status-col");
-    right.append(content, trouble);
+    right.append(content);
+    if (timed) right.append(schedule);
+    right.append(trouble);
     const grid = el("div", "status-grid");
     grid.append(left, right);
     const foot = el("footer", "help-foot", "OK saves all this to a file, to send along when asking for help  ·  Back closes");

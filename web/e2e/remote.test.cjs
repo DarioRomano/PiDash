@@ -434,6 +434,47 @@ test("app row: OK on Status shows how PiDash is doing; arrows leave it open, Bac
   await page.context().close();
 });
 
+test("status: what the TV schedule decided, newest first, in the page's language, and it all fits", async () => {
+  const own = await startPiDash('language = "de"\n[tv]\noff = "23:30"\non = "06:30"\n' + APPS, { PIDASH_PRETEND_TV: "1" });
+  try {
+    const { page, remote } = await ready(own.base);
+    const real = await (await fetch(own.base + "/api/status")).json();
+    assert.deepEqual(real.tv.history, [], "nothing has been decided yet");
+    let history = [];
+    const problems = Array.from({ length: 10 }, (_, i) => ({ time: new Date().toISOString(), level: "warn", count: 1, text: `problem ${i}: ` + "the NAS did not answer in time ".repeat(5) }));
+    await page.route("**/api/status", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, problems, tv: { ...real.tv, history } }) }));
+    await remote.press("select");
+    await focusTile(page, remote, "Status");
+    await remote.press("select");
+    const text = () => page.evaluate(() => document.getElementById("status-panel").innerText);
+    await page.waitForFunction(() => document.getElementById("status-panel").innerText.includes("Noch nichts entschieden"));
+    const day = (d, h, m) => new Date(2026, 10, d, h, m).toISOString();
+    history = [
+      { at: day(14, 6, 30), what: "already-on" },
+      { at: day(14, 5, 30), what: "gave-up" },
+      { at: day(14, 1, 0), what: "wait-button" },
+      { at: day(14, 0, 10), what: "wait-unknown" },
+      { at: day(13, 23, 30), what: "wait-app" },
+      { at: day(13, 6, 30), what: "on" },
+    ];
+    await page.waitForFunction(() => document.getElementById("status-panel").innerText.includes("aufgegeben"));
+    const said = await text();
+    const at = ["schon eingeschaltet", "aufgegeben", "Gerade wurde eine Taste", "unbekannt, was der Fernseher zeigt", "Eine App läuft"].map((part) => said.indexOf(part));
+    assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), `in this order: ${at}\n${said}`);
+    assert.match(said, /Sa 06:30/, "with the day and the time");
+    // The page cannot be scrolled: what is below its edge is never seen.
+    const over = await page.evaluate(() => {
+      const edge = document.querySelector(".status-grid").getBoundingClientRect().bottom;
+      return [...document.querySelectorAll(".status-problem")].filter((e) => e.getBoundingClientRect().bottom > edge + 1).map((e) => e.textContent);
+    });
+    assert.deepEqual(over, []);
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
 // --- Emulators -----------------------------------------------------------------
 
 test("settings: emulators are offered, with how to install one that is missing", async () => {

@@ -8,6 +8,7 @@ import (
 	"github.com/DarioRomano/PiDash/internal/bluetooth"
 	"github.com/DarioRomano/PiDash/internal/input"
 	"github.com/DarioRomano/PiDash/internal/logring"
+	"github.com/DarioRomano/PiDash/internal/tv"
 	"github.com/DarioRomano/PiDash/internal/update"
 )
 
@@ -48,6 +49,8 @@ type tvReport struct {
 	Unknown bool       `json:"unknown,omitempty"`
 	LeftAt  *time.Time `json:"leftAt,omitempty"`
 	BackAt  *time.Time `json:"backAt,omitempty"`
+	// History is what the TV schedule decided lately and why, newest first.
+	History []tv.Decision `json:"history"`
 }
 
 type remoteReport struct {
@@ -99,7 +102,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if s.tv != nil {
 		st := s.tv.Status()
 		rep.TV = &tvReport{Control: st.Available, Asleep: st.Asleep, Off: st.Off, On: st.On, SleepAt: st.SleepAt, SleepMinutes: st.SleepMinutes,
-			Elsewhere: st.Elsewhere, Unknown: st.Unknown, LeftAt: st.LeftAt, BackAt: st.BackAt}
+			Elsewhere: st.Elsewhere, Unknown: st.Unknown, LeftAt: st.LeftAt, BackAt: st.BackAt, History: s.tv.History()}
 	}
 	if s.remote != nil {
 		r := &remoteReport{Devices: s.remote.Devices(), Focus: s.apps != nil && s.apps.CanFocus()}
