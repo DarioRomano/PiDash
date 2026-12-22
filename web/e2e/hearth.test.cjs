@@ -126,6 +126,9 @@ test("a big household with many quests fits on the page, and says what it leaves
   };
   await look(); // takes up the new household
   assert.deepEqual(await look(), { fits: true, quests: 5, people: 5, recap: 3, more: [] });
+  // Also in a wider font: not every system has the one PiDash asks for first.
+  await page.addStyleTag({ content: '#hearth * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+  assert.deepEqual(await look(), { fits: true, quests: 5, people: 5, recap: 3, more: [] }, "in a wide font");
   home.set(many(14, 14));
   await look();
   const crowd = await look();
