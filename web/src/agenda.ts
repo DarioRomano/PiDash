@@ -4,6 +4,9 @@ const LINES = 5;
 
 type AgendaEvent = CalendarState["events"][number];
 
+/** An event of Hearth's, with its title as written there: no icon, and not who is away. */
+type HearthEvent = AgendaEvent & { plain: string };
+
 /** One day or event from Hearth's calendar, as the TV gets it with the household's game. */
 export interface HearthOccurrence {
   kind: "event" | "dinner";
@@ -19,29 +22,40 @@ export interface HearthOccurrence {
 }
 
 /** Hearth's events as agenda lines: birthdays, bin days, trips. Dinners stay on the Hearth page. */
-export function fromHearth(upcoming: HearthOccurrence[] | undefined): AgendaEvent[] {
+export function fromHearth(upcoming: HearthOccurrence[] | undefined): HearthEvent[] {
   const day = (key: string, plus = 0) => {
     const [y, m, d] = key.split("-").map(Number);
     return new Date(y, m - 1, d + plus);
   };
-  const out: AgendaEvent[] = [];
+  const out: HearthEvent[] = [];
   for (const o of upcoming ?? []) {
     if (o.kind !== "event" || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) continue;
     const title = `${o.icon ? o.icon + " " : ""}${o.title}${o.away && o.who?.length ? ` (${o.who.join(", ")})` : ""}`;
     if (o.allDay || !o.start) {
       const last = o.until && /^\d{4}-\d{2}-\d{2}$/.test(o.until) ? o.until : o.date;
-      out.push({ title, start: day(o.date).toISOString(), end: day(last, 1).toISOString(), allDay: true });
+      out.push({ title, plain: o.title, start: day(o.date).toISOString(), end: day(last, 1).toISOString(), allDay: true });
     } else {
-      out.push({ title, start: o.start, end: o.end || o.start, allDay: false });
+      out.push({ title, plain: o.title, start: o.start, end: o.end || o.start, allDay: false });
     }
   }
   return out;
 }
 
+/**
+ * What tells whether an event of the calendar links and one of Hearth's are
+ * the same: the day or the moment it starts, and its title. An emoji in front
+ * of the title makes no difference, unless there is nothing else to it.
+ */
+function sameKey(ev: AgendaEvent, title: string): string {
+  const start = new Date(ev.start);
+  const words = title.replace(/^[^\p{L}\p{N}]+/u, "") || title;
+  return `${ev.allDay ? start.toDateString() : start.getTime()}|${words.trim().toLowerCase()}`;
+}
+
 /** The next few events of the calendar, grouped under "Today", "Tomorrow" or the weekday. */
 export class Agenda {
   private events: AgendaEvent[] = [];
-  private hearth: AgendaEvent[] = [];
+  private hearth: HearthEvent[] = [];
   private locale: string | undefined;
   private hour24 = true;
 
@@ -62,7 +76,7 @@ export class Agenda {
   }
 
   /** The household's own calendar from Hearth, shown together with the calendar links. */
-  setHearth(events: AgendaEvent[]) {
+  setHearth(events: HearthEvent[]) {
     this.hearth = events;
     this.render();
   }
@@ -77,16 +91,11 @@ export class Agenda {
 
     const rows: HTMLElement[] = [];
     let lastDay = "";
-    // Both calendars in time order; the same event in both (a shared birthday) once.
-    const seen = new Set<string>();
-    const all = [...this.events, ...this.hearth]
-      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime() || Number(b.allDay) - Number(a.allDay))
-      .filter((ev) => {
-        const key = `${new Date(ev.start).toDateString()}|${ev.title.replace(/^\P{L}+/u, "").trim().toLowerCase()}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
+    // Both calendars in time order. What is in both (a shared birthday) shows
+    // once; what one calendar has twice (a reminder morning and evening) stays.
+    const linked = new Set(this.events.map((ev) => sameKey(ev, ev.title)));
+    const all = [...this.events, ...this.hearth.filter((ev) => !linked.has(sameKey(ev, ev.plain)))]
+      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime() || Number(b.allDay) - Number(a.allDay));
     for (const ev of all) {
       const start = new Date(ev.start);
       const end = new Date(ev.end);

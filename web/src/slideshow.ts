@@ -181,7 +181,7 @@ export class Slideshow {
     } catch {
       // The backend is restarting, or busy. Nothing else asks again: its next
       // status may well name the version that is known here already.
-      if (token === this.loadToken) this.retry = window.setTimeout(() => void this.reload(), RELOAD_RETRY_MS);
+      if (token === this.loadToken) this.retryLater();
       return;
     }
     if (this.playlist.length === 0) {
@@ -196,6 +196,14 @@ export class Slideshow {
       if (token !== this.loadToken) return;
     }
     await this.step(1);
+  }
+
+  /** Asks for the list again in a while; a photo held by a pause stays until it is let go. */
+  private retryLater() {
+    this.retry = window.setTimeout(() => {
+      if (this.paused && this.playlist.length > 0) this.retryLater();
+      else void this.reload();
+    }, RELOAD_RETRY_MS);
   }
 
   /**

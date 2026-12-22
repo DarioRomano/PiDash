@@ -3,6 +3,7 @@
 // development mode stands in a pretend household for Hearth.
 //
 // Run with: make e2e
+const http = require("node:http");
 const nodeTest = require("node:test");
 const { before, after } = nodeTest;
 const test = (name, fn) => nodeTest.test(name, { timeout: 180_000 }, fn);
@@ -252,6 +253,66 @@ test("Hearth's calendar shows in the agenda, in time order and without the dinne
   await page.context().close();
 });
 
+/** A moment on a day from now, in the TV's own time. */
+const moment = (plus, hour) => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus, hour);
+};
+const dayKey = (plus) => {
+  const d = moment(plus, 0);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const timed = (plus, hour, title, icon = "") => ({ kind: "event", date: dayKey(plus), start: moment(plus, hour).toISOString(), allDay: false, title, icon });
+/** The agenda's lines, each as "title time". */
+const agendaLines = (page) => page.evaluate(() => [...document.querySelectorAll("#agenda .agenda-event")].map((e) => [...e.children].map((c) => c.textContent).join(" ").trim()));
+
+test("events of one calendar with the same title on one day all show, and so do titles without letters", async () => {
+  const { page } = await ready(pi.base);
+  await household(page, {
+    ...(await gameOf(pi.base)),
+    upcoming: [timed(1, 8, "Eye drops"), timed(1, 20, "Eye drops"), { kind: "event", date: dayKey(2), allDay: true, title: "50", icon: "" }, { kind: "event", date: dayKey(2), allDay: true, title: "🎉", icon: "" }, timed(2, 9, "112")],
+  });
+  await page.reload();
+  await page.waitForFunction(() => /Eye drops/.test(document.getElementById("agenda").textContent), null, { timeout: 20000 });
+  assert.deepEqual(await agendaLines(page), ["Eye drops 08:00", "Eye drops 20:00", "50", "🎉", "112 09:00"]);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("an event in both the calendar links and Hearth shows once; the others all show", async () => {
+  const stamp = (d) => d.toISOString().replace(/[-:]|\.\d+/g, "");
+  const events = [
+    [`DTSTART;VALUE=DATE:${dayKey(1).replaceAll("-", "")}`, "Anna's birthday"],
+    [`DTSTART:${stamp(moment(1, 8))}`, "Eye drops"],
+    [`DTSTART:${stamp(moment(1, 20))}`, "Eye drops"],
+    [`DTSTART;VALUE=DATE:${dayKey(2).replaceAll("-", "")}`, "Ski trip"],
+  ];
+  const ics = ["BEGIN:VCALENDAR", ...events.flatMap(([start, title], i) => ["BEGIN:VEVENT", `UID:${i}`, start, `SUMMARY:${title}`, "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
+  const links = http.createServer((req, res) => res.writeHead(200, { "Content-Type": "text/calendar" }).end(ics));
+  await new Promise((r) => links.listen(0, "127.0.0.1", r));
+  const own = await startPiDash(`${HEARTH}\n[calendar]\nurls = ["http://127.0.0.1:${links.address().port}/home.ics"]\n`);
+  try {
+    const { page } = await ready(own.base);
+    await household(page, {
+      ...(await gameOf(own.base)),
+      upcoming: [
+        { kind: "event", date: dayKey(1), allDay: true, title: "Anna's birthday", icon: "🎂" },
+        timed(1, 12, "Eye drops", "💧"),
+        timed(1, 20, "Eye drops", "💧"),
+        { kind: "event", date: dayKey(2), allDay: true, title: "Ski trip", icon: "⛷️", who: ["Sam"], away: true },
+      ],
+    });
+    await page.reload();
+    await page.waitForFunction(() => /birthday/.test(document.getElementById("agenda").textContent) && /💧/.test(document.getElementById("agenda").textContent), null, { timeout: 20000 });
+    assert.deepEqual(await agendaLines(page), ["Anna's birthday", "Eye drops 08:00", "💧 Eye drops 12:00", "Eye drops 20:00", "Ski trip"]);
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  } finally {
+    await own.stop();
+    links.close();
+  }
+});
+
 test("connecting Hearth says so only once the app has sent its key, not when the Pi restarts", async () => {
   const page = await openPage(pi.base, "/settings");
   const real = await (await fetch(pi.base + "/api/settings")).json();
@@ -281,6 +342,15 @@ test("connecting Hearth says so only once the app has sent its key, not when the
   // The same Hearth connected again: only the key is another one.
   mark = "0badc0de";
   await page.waitForFunction(() => /^Connected/.test(document.getElementById("he-pair-note").textContent), null, { timeout: 8000 });
+  // The Pi now restarts to apply it: the page is loaded anew only once it is back.
+  let loads = 0;
+  page.on("request", (r) => r.isNavigationRequest() && loads++);
+  away = true;
+  await page.waitForTimeout(4000);
+  assert.equal(loads, 0, "not loaded from a Pi that is away");
+  away = false;
+  for (let i = 0; i < 80 && !loads; i++) await page.waitForTimeout(100);
+  assert.equal(loads, 1, "loaded once it is back");
   await page.context().close();
 });
 
@@ -291,5 +361,40 @@ test("a list of photos that could not be fetched is asked for again", async () =
   await page.goto(pi.base);
   await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 60000 });
   assert.ok(asked >= 3, `asked ${asked} times`);
+  await page.context().close();
+});
+
+test("a photo held by a pause stays when the list of photos comes back", async () => {
+  const page = await openPage(pi.base, "/api/config");
+  const remote = remoteFor(page, pi.base);
+  let busy = false;
+  let refused = 0;
+  let given = 0;
+  await page.route("**/api/photos/playlist*", async (route) => {
+    if (busy) {
+      refused++;
+      return route.fulfill({ status: 503, body: "busy" });
+    }
+    given++;
+    const list = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...list, items: list.items.filter((p) => !p.video).slice(0, 1) } });
+  });
+  await page.goto(pi.base);
+  await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 20000 });
+  await page.waitForTimeout(2500);
+  // The list has ended and a new one cannot be had; then the photo is held.
+  busy = true;
+  await remote.press("right");
+  for (let i = 0; i < 50 && !refused; i++) await page.waitForTimeout(100);
+  assert.equal(refused, 1);
+  await remote.press("playpause");
+  await page.waitForFunction(() => document.getElementById("stage").classList.contains("held"));
+  busy = false;
+  const before = given;
+  await page.waitForTimeout(12_000);
+  assert.equal(given, before, "the held photo is left alone");
+  await remote.press("playpause");
+  for (let i = 0; i < 150 && given === before; i++) await page.waitForTimeout(100);
+  assert.ok(given > before, "let go, the slideshow goes on");
   await page.context().close();
 });
