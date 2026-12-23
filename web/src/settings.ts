@@ -1289,7 +1289,10 @@ async function waitForPairing(minutes: number) {
     if (now !== before) {
       $("he-pair-code").replaceChildren();
       $("he-pair-note").textContent = t("Connected. Haku and Milo are on their way.");
-      setTimeout(() => location.reload(), 2500);
+      // The Pi restarts to apply it: the page is loaded anew once it answers again.
+      do await new Promise((r) => setTimeout(r, 2500));
+      while ((await hearthNow()) === null);
+      location.reload();
       return;
     }
   }
