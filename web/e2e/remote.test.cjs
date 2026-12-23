@@ -932,6 +932,74 @@ test("the look is chosen in the settings, where a framed clock has no corner to 
   }
 });
 
+test("on one line, all of it stands along the bottom edge, and the app row just above", async () => {
+  const boxes = (page) =>
+    page.evaluate(() => {
+      const row = document.getElementById("rail").classList.contains("open");
+      const ids = ["time", "dial", "date", "caption", "weather", "agenda", "departures"];
+      const box = (e) => {
+        const r = e.getBoundingClientRect();
+        return { id: e.id || e.className, l: r.left, t: r.top, r: r.right, b: r.bottom };
+      };
+      const seen = (e) => e.checkVisibility({ opacityProperty: true });
+      return {
+        photo: box(document.getElementById("backdrop")),
+        line: ids.map((id) => document.getElementById(id)).filter(seen).map(box).filter((b) => b.r > b.l),
+        row: row ? [...document.querySelectorAll(".tile")].map(box) : [],
+      };
+    });
+  const look = ({ photo, line, row }, when) => {
+    assert.deepEqual([photo.l, photo.t, photo.r, photo.b], [0, 0, 1920, 1080], `${when}: the photo has the whole screen`);
+    assert.ok(line.length >= 4, `${when}: the line is there`);
+    for (const b of line) {
+      assert.ok(b.t >= 1080 * 0.75 && b.b <= 1080 && b.l >= 0 && b.r <= 1920, `${when}: ${b.id} stands at the bottom edge: ${JSON.stringify(b)}`);
+      for (const other of line) assert.ok(b === other || b.r <= other.l || other.r <= b.l || b.b <= other.t || other.b <= b.t, `${when}: ${b.id} and ${other.id} lie on each other: ${JSON.stringify([b, other])}`);
+      for (const tile of row) assert.ok(tile.b <= b.t, `${when}: the app row is above ${b.id}`);
+    }
+  };
+  for (const more of ["", 'clock_style = "analog"\nlanguage = "fr"\n', 'clock_position = "top-right"\nclock_24h = false\n']) {
+    const own = await startPiDash('look = "line"\ncaption = "on"\npixel_shift = 0\n' + more + APPS + '\n[hearth]\nurl = "http://127.0.0.1:1"\nkey = "hd_e2e0123456789abcdef"\n[departures]\nstop = "Lake"\n');
+    try {
+      const page = await openPage(own.base);
+      const remote = remoteFor(page, own.base);
+      // A household whose calendar has more in it than the line has room for.
+      const game = await (await fetch(own.base + "/api/hearth")).json();
+      const upcoming = [0, 1, 1, 2, 3].map((plus, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() + plus);
+        const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        return { kind: "event", date, allDay: true, title: `A rather long name for event number ${i + 1}`, icon: "" };
+      });
+      await page.route("**/api/hearth", (route) => route.fulfill({ json: { ...game, upcoming } }));
+      await page.reload();
+      await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo") && !document.getElementById("departures").hidden && !document.getElementById("agenda").hidden, null, { timeout: 20000 });
+      await page.waitForTimeout(800);
+      const closed = await boxes(page);
+      look(closed, "closed");
+      await remote.press("select");
+      await page.waitForTimeout(700);
+      const open = await boxes(page);
+      look(open, "app row");
+      assert.ok(open.row.length > 0);
+      assert.deepEqual(open.line, closed.line, "the line stays where it is");
+      await remote.press("back");
+      await remote.press("down");
+      await page.waitForTimeout(500);
+      look(await boxes(page), "everything");
+      // Without a calendar and a stop, the weather has the end of the line to itself.
+      const end = await page.evaluate(() => {
+        for (const id of ["agenda", "departures"]) document.getElementById(id).hidden = true;
+        return document.getElementById("overlay").getBoundingClientRect().right - document.getElementById("weather").getBoundingClientRect().right;
+      });
+      assert.ok(Math.abs(end) < 2, `the weather ends ${end}px before the line does`);
+      assert.deepEqual(page.problems, []);
+      await page.context().close();
+    } finally {
+      await own.stop();
+    }
+  }
+});
+
 test("only the photo is shown as it is, without the darkening for the texts", async () => {
   const page = await dashboard();
   const remote = remoteFor(page, pi.base);

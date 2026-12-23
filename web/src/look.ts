@@ -1,9 +1,12 @@
-// The look of the dashboard: "full", the photo across the whole screen with
-// the texts on top of it, or "framed", the photo hung on a wall that takes
-// its colour from it, with everything else beside it (framed.css).
+// The look of the dashboard:
+//   "full"    the photo across the whole screen, the texts in its corners
+//   "line"    the photo across the whole screen, everything else on one line
+//             along its bottom edge (line.css)
+//   "framed"  the photo hung on a wall, everything else beside it (framed.css)
+// The last two take their colour from the photo (tinted.css).
 
 const SCREEN = { w: 1920, h: 1080 };
-/** Room around everything when framed; a TV that cuts off its edges gets more. */
+/** Room along the edges; a TV that cuts off its edges gets more. */
 const MARGIN = 56;
 /** The column to the right of the photo, and the gap between them. */
 const COLUMN = 376;
@@ -15,23 +18,31 @@ const STRIP_GAP = 36;
 const DIAL = 156;
 
 const FULL_PITCH = 284;
-const FRAMED_PITCH = 148;
+const SMALL_PITCH = 148;
+
+const LOOKS = ["full", "line", "framed"] as const;
 
 export class Look {
-  framed = false;
+  private now: (typeof LOOKS)[number] = "full";
   private last: HTMLElement | null = null;
 
   constructor(private stage: HTMLElement) {}
 
-  /** The width of a tile of the app row with its gap, in design pixels. */
-  get tilePitch() {
-    return this.framed ? FRAMED_PITCH : FULL_PITCH;
+  /** Whether everything has its own place, so that the clock has no corner to choose. */
+  get placed() {
+    return this.now !== "full";
   }
 
-  set(framed: boolean, safeArea: number) {
-    this.framed = framed;
-    this.stage.dataset.look = framed ? "framed" : "full";
-    if (!framed) return;
+  /** The width of a tile of the app row with its gap, in design pixels. */
+  get tilePitch() {
+    return this.placed ? SMALL_PITCH : FULL_PITCH;
+  }
+
+  set(look: string, safeArea: number) {
+    this.now = LOOKS.find((l) => l === look) ?? "full";
+    this.stage.dataset.look = this.now;
+    this.stage.toggleAttribute("data-tinted", this.placed);
+    if (!this.placed) return;
     const margin = Math.max(MARGIN, Math.round(SCREEN.w * safeArea));
     // As large as fits beside the column and above the strip.
     const scale = Math.min(
@@ -46,20 +57,20 @@ export class Look {
     this.paintWall(this.last);
   }
 
-  /** The app row and the photo's bar stand beside the clock, however wide it is just now. */
+  /** Framed, the app row and the photo's bar stand beside the clock, however wide it is just now. */
   makeRoom() {
-    if (!this.framed) return;
+    if (this.now !== "framed") return;
     const width = document.getElementById("time")!.offsetWidth || DIAL;
     this.stage.style.setProperty("--beside-clock", `${width + 44}px`);
   }
 
   /**
-   * Paints the wall in the colour of the photo on it: its strongest hue, dark
+   * Takes the colour of the wall, or of the line, from the photo: its strongest hue, dark
    * and muted. One look at a thumbnail of it per photo; nothing in between.
    */
   paintWall(shown: HTMLElement | null) {
     this.last = shown;
-    if (!this.framed) return;
+    if (!this.placed) return;
     const wall = shown instanceof HTMLImageElement || shown instanceof HTMLVideoElement ? wallOf(shown) : null;
     this.stage.style.setProperty("--wall-hue", String(wall?.hue ?? 262));
     this.stage.style.setProperty("--wall-chroma", String(wall?.chroma ?? 0.035));

@@ -35,7 +35,7 @@ export interface DisplayConfig {
   background_fps?: number;
   /** "off", "light" or "strong": how much the picture darkens in the evening. */
   evening_dim?: string;
-  /** "full" or "framed": how the dashboard is laid out (see look.ts). */
+  /** "full", "line" or "framed": how the dashboard is laid out (see look.ts). */
   look?: string;
   /** "bold", "slim" or "analog". */
   clock_style?: string;

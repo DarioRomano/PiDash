@@ -1382,9 +1382,9 @@ saveBtn.addEventListener("click", async () => {
   }
 });
 
-/** Framed, the clock has its place under the photo: there is no corner to choose. */
+/** Only the full screen has corners to choose from: the other looks have a place for the clock. */
 function showLook() {
-  $("d-position-field").hidden = $<HTMLSelectElement>("d-look").value === "framed";
+  $("d-position-field").hidden = $<HTMLSelectElement>("d-look").value !== "full";
 }
 $("d-look").addEventListener("change", showLook);
 

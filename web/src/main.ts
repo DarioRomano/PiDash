@@ -9,7 +9,7 @@
 //   grid, videos, places          the pages that fill the screen
 //   menu, quickmenus              short lists: Bluetooth, restarting
 //   music, soundtile, sleeptimer  now playing and radio; two tiles that act when pressed
-//   look                          the photo across the screen, or framed on a wall
+//   look                          full screen, on one line, or framed on a wall
 //   night, agenda, weather        night mode, the calendar, the weather
 //   hud, screen                   mouse and touch; fitting the screen and keeping it awake
 //   notify                        the line of text at the bottom, and requests to the Pi
@@ -1002,10 +1002,10 @@ function applyConfig(cfg: ClientConfig) {
     hiddenTiles = hiddenNow;
     rail.setItems(railItems());
   }
-  look.set(d.look === "framed", d.safe_area);
+  look.set(d.look || "full", d.safe_area);
   rail.pitch = look.tilePitch;
-  // Framed, everything has its own place; the four corners belong to the full screen.
-  stage.dataset.clock = look.framed ? "bottom-left" : d.clock_position || "bottom-left";
+  // The four corners belong to the full screen; the other looks have a place for everything.
+  stage.dataset.clock = look.placed ? "bottom-left" : d.clock_position || "bottom-left";
   stage.dataset.clockSize = d.clock_size || "large";
   stage.dataset.clockStyle = d.clock_style || "bold";
   // Settings from before these two existed said it all with one word.

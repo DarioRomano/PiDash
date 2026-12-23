@@ -574,7 +574,8 @@ ROWS = [
 ("PiDash {version} is available. Install it under Settings, Updates.", "PiDash {version} ist verfügbar. Installieren unter Einstellungen, Aktualisierungen.", "PiDash {version} est disponible. Installez-le dans Réglages, Mises à jour.", "È disponibile PiDash {version}. Installalo in Impostazioni, Aggiornamenti."),
 # --- clock styles, guest wifi, now playing, games
 ("Look of the dashboard", "Aussehen der Startseite", "Apparence de l’écran d’accueil", "Aspetto della schermata principale"),
-("Full screen: the texts lie on the photo", "Ganzer Bildschirm: Die Texte liegen auf dem Foto", "Plein écran : les textes sont posés sur la photo", "Schermo intero: i testi stanno sulla foto"),
+("Classic: the photo fills the screen, the texts stand in its corners", "Klassisch: Das Foto füllt den Bildschirm, die Texte stehen in den Ecken", "Classique : la photo remplit l’écran, les textes sont dans les coins", "Classico: la foto riempie lo schermo, i testi stanno negli angoli"),
+("On one line: the photo fills the screen, everything stands along its bottom edge", "Auf einer Zeile: Das Foto füllt den Bildschirm, alles steht an seinem unteren Rand", "Sur une ligne : la photo remplit l’écran, tout se tient le long du bord inférieur", "Su una riga: la foto riempie lo schermo, tutto sta lungo il bordo inferiore"),
 ("Framed: the photo on a wall in its own colour, the texts beside it", "Gerahmt: das Foto an einer Wand in seiner Farbe, die Texte daneben", "Encadrée : la photo sur un mur de sa couleur, les textes à côté", "Incorniciata: la foto su una parete del suo colore, i testi accanto"),
 ("Clock style", "Stil der Uhr", "Style de l’horloge", "Stile dell’orologio"),
 ("Bold numbers", "Kräftige Ziffern", "Chiffres gras", "Cifre in grassetto"),

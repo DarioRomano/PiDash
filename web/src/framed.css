@@ -9,33 +9,7 @@
    --margin, --photo-scale, --photo-h, --column, --beside-clock and the two
    --wall values are set in look.ts. */
 
-@font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("./fonts/bricolage-grotesque-latin.woff2") format("woff2");
-  font-weight: 200 800;
-  font-stretch: 75% 100%;
-  font-display: block;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Bricolage Grotesque";
-  src: url("./fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
-  font-weight: 200 800;
-  font-stretch: 75% 100%;
-  font-display: block;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
 #stage[data-look="framed"] {
-  --font: "Bricolage Grotesque", Inter, "Inter Variable", system-ui, sans-serif;
-  --fg: oklch(0.96 0.012 var(--wall-hue));
-  --fg-dim: oklch(0.8 0.03 var(--wall-hue));
-  --accent: oklch(0.86 0.09 var(--wall-hue));
-  --wall: oklch(0.3 var(--wall-chroma) var(--wall-hue));
-  --wall-raised: oklch(0.38 var(--wall-chroma) var(--wall-hue));
-  --wall-deep: oklch(0.23 calc(var(--wall-chroma) * 0.8) var(--wall-hue));
-  color: var(--fg);
-  font-family: var(--font);
   background-color: var(--wall);
   /* Changes with the photo, in as few steps as the photo's own fade. */
   transition: background-color 1.6s steps(24, end);
@@ -71,8 +45,6 @@
   column-gap: 44px;
 }
 #stage[data-look="framed"].rail-open #overlay { transform: none; }
-#stage[data-look="framed"][data-view="photo"].rail-open #overlay,
-#stage[data-look="framed"][data-view="photo"].photo-bar-open #overlay { opacity: 1; }
 #stage[data-look="framed"] #clock { display: contents; text-shadow: none; }
 #stage[data-look="framed"] #time, #stage[data-look="framed"] #dial { grid-area: 1 / 1 / 3 / 2; align-self: end; }
 #stage[data-look="framed"] #time {
@@ -167,52 +139,6 @@
   /* Tiles that move on to the left end before the clock; the ring of the first one stays whole. */
   clip-path: inset(-60px 0 -20px -12px);
 }
-#stage[data-look="framed"] #rail-strip { gap: 28px; padding: 0; }
-#stage[data-look="framed"] .tile {
-  flex: 0 0 120px;
-  height: 156px;
-  display: grid;
-  grid-template: 120px 36px / max-content max-content;
-  align-items: end;
-  justify-items: start;
-  column-gap: 12px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  transform: none;
-}
-#stage[data-look="framed"] :is(.tile-glow, .tile-num) { display: none; }
-#stage[data-look="framed"] .tile-art {
-  grid-area: 1 / 1 / 2 / 3;
-  width: 120px;
-  height: 120px;
-  padding: 23px;
-  border-radius: 26px;
-  background: var(--wall-raised);
-}
-#stage[data-look="framed"] .tile.focused .tile-art { box-shadow: 0 0 0 4px var(--wall), 0 0 0 9px var(--fg); }
-/* Only the chosen tile says its name, and has the room to say all of it. */
-#stage[data-look="framed"] :is(.tile-label, .tile-sub) { display: none; max-width: none; min-height: 0; font-size: 24px; line-height: 1; white-space: nowrap; }
-#stage[data-look="framed"] .tile.focused :is(.tile-label, .tile-sub:not(:empty)) { display: block; }
-#stage[data-look="framed"] .tile-label { grid-area: 2 / 1; letter-spacing: 0; }
-#stage[data-look="framed"] .tile-sub { grid-area: 2 / 2; }
-#stage[data-look="framed"] .tile.running .tile-art::after {
-  content: "";
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #6fd08c;
-}
-#stage[data-look="framed"] .tile.moving { transform: translateY(-14px); }
-#stage[data-look="framed"] .tile.moving::before, #stage[data-look="framed"] .tile.moving::after { top: 60px; z-index: 1; font-size: 22px; }
-#stage[data-look="framed"] .tile.moving::before { left: 4px; }
-#stage[data-look="framed"] .tile.moving::after { left: 96px; right: auto; }
-#stage[data-look="framed"] #rail-hint { position: absolute; right: var(--margin); bottom: 0; margin: 0; font-size: 20px; text-shadow: none; }
-
 /* --- What can be done with the photo: beside the clock too --- */
 
 #stage[data-look="framed"] #photo-bar {
@@ -223,9 +149,6 @@
   flex-direction: row-reverse;
   gap: 30px;
 }
-#stage[data-look="framed"] .pb-row { background: var(--wall-raised); border: 0; box-shadow: none; }
-#stage[data-look="framed"] .pb-label { align-items: flex-start; justify-content: center; text-shadow: none; }
-
 /* --- What plays: at the end of the strip --- */
 
 #stage[data-look="framed"] #playing {
@@ -242,18 +165,4 @@
 #stage[data-look="framed"] #radio { left: auto; right: var(--margin); top: auto; bottom: var(--margin); text-shadow: none; }
 #stage[data-look="framed"]:is(.rail-open, .photo-bar-open) :is(#playing, #radio) { opacity: 0; }
 #stage[data-look="framed"][data-view="photo"] :is(#playing, #radio) { opacity: 0; }
-
-/* A light that says all is well says it in the full look only. */
 #stage[data-look="framed"] #status { top: 18px; right: var(--margin); bottom: auto; }
-#stage[data-look="framed"] .dot.ok { display: none; }
-
-/* --- The pages: on the same wall, deeper --- */
-
-#stage[data-look="framed"] :is(#help, #status-panel, #wifi-panel, #photo-info, #whatsnew, #grid-page, #places, #quiz, #radar, #pihole, #hearth, #weather-panel) {
-  background-color: var(--wall-deep);
-  box-shadow: 0 0 0 24px var(--wall-deep);
-}
-#stage[data-look="framed"] #weather-panel { --panel: var(--wall-deep); }
-#stage[data-look="framed"] :is(.wp-temp, .wp-value) { font-stretch: 75%; }
-#stage[data-look="framed"] .wp-track { background: var(--wall-raised); }
-#stage[data-look="framed"] :is(.menu-box, #hud, #volume, #held, #toast) { background: var(--wall-deep); }

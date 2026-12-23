@@ -36,8 +36,10 @@ app_row_timeout = 30
 # come from the Pi itself, such as connection errors, stay in English.
 language = "en"
 # How the dashboard is laid out: "full", the photo across the whole screen
-# with the clock and the weather on top of it, or "framed", the photo hung on
-# a wall in its own colour, with everything else beside it and nothing on it.
+# with the clock and the weather in its corners; "line", the photo across the
+# whole screen, with everything on one line along its bottom edge; or
+# "framed", the photo hung on a wall in its own colour, with everything else
+# beside it and nothing on it.
 look = "full"
 # Where the clock sits (with look = "full"): "bottom-left", "bottom-right", "top-left", "top-right".
 clock_position = "bottom-left"

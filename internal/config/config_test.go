@@ -244,13 +244,15 @@ KEY_GREEN = "weather"
 	}
 }
 
-func TestLookIsOneOfTwo(t *testing.T) {
-	cfg, err := load(t, "[display]\nlook = \"framed\"\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := cfg.ForClient().Display.Look; got != "framed" {
-		t.Errorf("the dashboard is told look = %q", got)
+func TestLookIsOneOfThree(t *testing.T) {
+	for _, look := range []string{"full", "line", "framed"} {
+		cfg, err := load(t, "[display]\nlook = \""+look+"\"\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.ForClient().Display.Look; got != look {
+			t.Errorf("look = %q: the dashboard is told %q", look, got)
+		}
 	}
 	if _, err := load(t, "[display]\nlook = \"tilted\"\n"); err == nil {
 		t.Error("a look that does not exist was accepted")
