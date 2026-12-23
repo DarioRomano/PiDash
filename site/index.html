@@ -3,234 +3,231 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <title>PiDash · A TV dashboard for the Raspberry Pi</title>
+    <meta name="theme-color" content="#c4d8f1" />
+    <title>PiDash: a TV dashboard for the Raspberry Pi</title>
     <meta
       name="description"
       content="PiDash turns a Raspberry Pi into a calm screen for your TV: your photos, the time and the weather, with apps, games and your films one press away. Everything works with the TV's own remote."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="PiDash · A TV dashboard for the Raspberry Pi" />
+    <meta property="og:title" content="PiDash: a TV dashboard for the Raspberry Pi" />
     <meta
       property="og:description"
-      content="Your photos, the time and the weather on the TV. Apps, games and settings with nothing but the TV's own remote."
+      content="Your photos, the time and the weather on the TV. Apps, games and settings with nothing but the TV's own remote. Try it in the browser."
     />
     <meta property="og:image" content="https://darioromano.github.io/PiDash/img/dashboard.jpg" />
     <meta property="og:url" content="https://darioromano.github.io/PiDash/" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d12'/%3E%3Crect x='10' y='15' width='44' height='28' rx='5' fill='none' stroke='%237cc4ff' stroke-width='4'/%3E%3Cpath d='M24 52h16' stroke='%237cc4ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d12'/%3E%3Crect x='10' y='15' width='44' height='28' rx='5' fill='none' stroke='%237cc4ff' stroke-width='4'/%3E%3Cpath d='M24 52h16' stroke='%237cc4ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header class="top">
-      <a class="brand" href="#top" aria-label="PiDash, to the top of the page">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <rect x="8" y="13" width="48" height="31" rx="6" fill="none" stroke="currentColor" stroke-width="4.500" />
-          <path d="M23 54h18" stroke="currentColor" stroke-width="4.500" stroke-linecap="round" />
-        </svg>
-        PiDash
-      </a>
-      <nav aria-label="On this page">
-        <a href="#features">Features</a>
-        <a href="#install">Install</a>
-        <a href="https://github.com/DarioRomano/PiDash">GitHub</a>
-      </nav>
-    </header>
+    <!-- The page runs through one day, from morning to night. Each part has the
+         sky of its hour, and the hills between them are in the colour of the next. -->
+    <div class="sky dawn" id="top">
+      <header class="top wrap">
+        <a class="brand" href="#top" aria-label="PiDash, to the top of the page">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="8" y="13" width="48" height="31" rx="6" fill="none" stroke="currentColor" stroke-width="5" />
+            <path d="M23 54h18" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+          </svg>
+          PiDash
+        </a>
+        <nav aria-label="Main">
+          <a href="#install">Install</a>
+          <a href="https://github.com/DarioRomano/PiDash/wiki">Guide</a>
+          <a href="https://github.com/DarioRomano/PiDash">GitHub</a>
+        </nav>
+      </header>
 
-    <main id="top">
-      <section class="hero">
-        <p class="eyebrow">For the Raspberry Pi 5 and 4</p>
-        <h1>Something worth looking at when nothing is on.</h1>
-        <p class="lead">
-          PiDash shows your photos, the time and the weather on the TV, and puts YouTube, Netflix, your games, your
-          films and everything else one press away. All of it works with the remote the TV came with.
-        </p>
-        <p class="actions">
-          <a class="button primary" href="#install">Install it</a>
-          <a class="button" href="https://github.com/DarioRomano/PiDash">View the code</a>
-        </p>
-        <figure class="tv big">
-          <img src="img/dashboard.jpg" width="1920" height="1080" alt="The dashboard on a TV: a large clock and the date over a photo of mountains at sunrise, with the weather in the corner." />
-        </figure>
-      </section>
-
-      <section id="features" class="features" aria-labelledby="features-title">
-        <h2 id="features-title" class="hidden">What it does</h2>
-
-        <article class="feature">
-          <div class="words">
-            <h3>Photos, the time, the weather</h3>
+      <main>
+        <section class="hero wrap" aria-labelledby="title">
+          <h1 id="title">Something worth looking at when nothing is on.</h1>
+          <div class="intro">
             <p>
-              Albums from Synology Photos or a folder on the Pi, behind a clock you can read from the sofa. Photos
-              can drift and zoom slowly without anything being cut off, upright ones appear two at a time, and the
-              slideshow can start each day with what you took on that day in earlier years.
+              PiDash puts your photos, the time and the weather on the TV, and your apps, games and films one press
+              away. It runs on a Raspberry Pi and works with the remote the TV came with.
             </p>
-            <ul>
-              <li>Weather for the week, rain about to start, a rain radar, air quality and pollen</li>
-              <li>Favourites that come round more often, and a map of where a photo was taken</li>
-              <li>Paintings from a museum instead, for when the photos should rest</li>
-              <li>A dim clock at night, by the clock or from sunset to sunrise</li>
-            </ul>
+            <p class="actions">
+              <a class="button primary" href="#install">Install PiDash</a>
+              <a class="button" href="https://github.com/DarioRomano/PiDash">View the code</a>
+            </p>
           </div>
+        </section>
+
+        <!-- The dashboard itself (demo/), driven by the remote beside it. -->
+        <section class="try wrap" id="try" aria-label="Try PiDash">
+          <div class="tv big" id="screen">
+            <img src="img/dashboard.jpg" width="1920" height="1080" alt="PiDash on a TV: a large clock and the date over a photo of mountains at sunrise, with the weather in the corner." />
+          </div>
+          <div class="remote" id="remote" role="group" aria-label="Remote for the PiDash demo">
+            <div class="pad">
+              <button type="button" data-press="up" aria-label="Up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+              <button type="button" data-press="left" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+              <button type="button" data-press="select" class="ok">OK</button>
+              <button type="button" data-press="right" aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+              <button type="button" data-press="down" aria-label="Down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            </div>
+            <button type="button" data-press="back" class="back">Back</button>
+          </div>
+          <fieldset class="looks" id="looks">
+            <legend>Its look</legend>
+            <label><input type="radio" name="look" value="full" checked /><span>Classic</span></label>
+            <label><input type="radio" name="look" value="line" /><span>On one line</span></label>
+            <label><input type="radio" name="look" value="framed" /><span>Framed</span></label>
+          </fieldset>
+          <p class="hint">
+            This is PiDash itself, with sample photos and a made-up household. Press OK on the remote.
+            <span class="keys">Arrow keys, Enter and Esc work too, once you have pressed a button.</span>
+          </p>
+        </section>
+
+        <svg class="ridge to-morning" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 200V104L0 104L30 110L60 115L90 104L120 93L150 93L180 93L210 92L240 92L270 87L300 89L330 95L360 101L390 114L420 120L450 113L480 106L510 109L540 110L570 96L600 80L630 71L660 66L690 67L720 66L750 53L780 40L810 42L840 48L870 52L900 47L930 36L960 26L990 22L1020 25L1050 30L1080 27L1110 27L1140 30L1170 39L1200 45L1230 35L1260 26L1290 25L1320 22L1350 16L1380 10L1410 17L1440 24V200z"/><path d="M0 200V80L0 80L30 81L60 82L90 93L120 105L150 96L180 88L210 97L240 106L270 104L300 106L330 116L360 125L390 134L420 139L450 140L480 140L510 136L540 131L570 136L600 143L630 146L660 156L690 159L720 162L750 174L780 175L810 162L840 146L870 141L900 141L930 137L960 132L990 122L1020 108L1050 98L1080 99L1110 98L1140 102L1170 120L1200 137L1230 154L1260 167L1290 154L1320 144L1350 154L1380 161L1410 155L1440 151V200z"/></svg>
+      </main>
+    </div>
+
+    <section class="sky morning" aria-labelledby="morning">
+      <div class="wrap part">
+        <div class="words">
+          <h2 id="morning"><time>08:00</time> Before you leave the house</h2>
+          <p>
+            One look from the kitchen tells you whether to take an umbrella, whether to run for the tram, and whose
+            birthday it is tomorrow.
+          </p>
+          <dl>
+            <dt>Weather</dt>
+            <dd>The week ahead, rain about to start, a rain radar, air quality and pollen.</dd>
+            <dt>Departures</dt>
+            <dd>The next trams, buses and trains from your stop, with their delays. For stops in Switzerland.</dd>
+            <dt>Calendar</dt>
+            <dd>Google, iCloud, Synology, or your household's own in Hearth.</dd>
+          </dl>
+        </div>
+        <div class="pictures stagger">
+          <figure class="tv">
+            <img src="img/morning.jpg" width="1920" height="1080" loading="lazy" alt="The dashboard in the morning: the clock with an orange cat asleep on it, the next calendar entries, the next trams and trains from a stop, and the weather with rain in 20 minutes." />
+          </figure>
           <figure class="tv">
             <img src="img/weather.jpg" width="1920" height="1080" loading="lazy" alt="The weather page: the temperature now, the next 24 hours, and a week of days with their low and high." />
           </figure>
-        </article>
+        </div>
+      </div>
+      <svg class="ridge to-afternoon" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 200V38L0 38L30 41L60 44L90 40L120 36L150 42L180 48L210 46L240 45L270 44L300 49L330 65L360 80L390 90L420 92L450 92L480 91L510 93L540 105L570 114L600 117L630 120L660 110L690 98L720 86L750 75L780 77L810 78L840 77L870 80L900 73L930 59L960 46L990 26L1020 14L1050 10L1080 11L1110 12L1140 19L1170 21L1200 22L1230 19L1260 18L1290 35L1320 51L1350 63L1380 75L1410 80L1440 86V200z"/><path d="M0 200V157L0 157L30 153L60 149L90 143L120 136L150 124L180 113L210 107L240 101L270 95L300 93L330 98L360 102L390 101L420 97L450 88L480 80L510 85L540 91L570 84L600 81L630 92L660 98L690 93L720 90L750 91L780 88L810 88L840 90L870 92L900 95L930 92L960 90L990 91L1020 93L1050 100L1080 110L1110 121L1140 127L1170 132L1200 137L1230 145L1260 153L1290 164L1320 174L1350 174L1380 175L1410 171L1440 166V200z"/></svg>
+    </section>
 
-        <article class="feature flip">
-          <div class="words">
-            <h3>Apps and games, one press away</h3>
-            <p>
-              Press OK and a row of tiles slides up. YouTube in its TV layout, Netflix, Spotify, Plex and any other
-              website open fullscreen. Kodi, Steam Link, Moonlight and emulators such as RetroArch and PPSSPP start
-              like on a console, and so does any program installed on the Pi.
-            </p>
-            <ul>
-              <li>Hold Back for two seconds to come home from anywhere</li>
-              <li>Games from your PC and from RetroArch on a page of covers, the one played last first</li>
-              <li>The games console and other devices on the TV as tiles that switch the TV to them</li>
-              <li>Internet radio that plays while the photos carry on</li>
-            </ul>
-          </div>
+    <section class="sky afternoon" aria-labelledby="afternoon">
+      <div class="wrap part flip">
+        <div class="words">
+          <h2 id="afternoon"><time>15:00</time> Your photos, found again</h2>
+          <p>
+            Thousands of photos are easy to keep and hard to look at. PiDash shows them behind the clock, from
+            Synology Photos, Immich, a shared folder or the Pi itself, and makes something of where and when they
+            were taken.
+          </p>
+          <dl>
+            <dt>Three looks</dt>
+            <dd>The photo across the whole screen, with everything else in its corners or on one line below; or framed, on a wall that takes its colour from the photo.</dd>
+            <dt>Trips</dt>
+            <dd>Some days away from home become “Lisbon, September 2023”, by themselves.</dd>
+            <dt>Places</dt>
+            <dd>A map with a pin for every town, and the photos from there with one press.</dd>
+            <dt>Photo quiz</dt>
+            <dd>Which year was this, and where? Ten photos a round, for the whole sofa.</dd>
+            <dt>Art</dt>
+            <dd>Paintings from a museum, for when the photos should rest.</dd>
+          </dl>
+        </div>
+        <div class="pictures stagger">
+          <figure class="tv">
+            <img src="img/look-framed.jpg" width="1920" height="1080" loading="lazy" alt="The framed look: the photo hangs on a wall in a deep shade of its own colour, with the clock under it and the weather, the calendar and the departures to its right." />
+          </figure>
+          <figure class="tv">
+            <img src="img/look-line.jpg" width="1920" height="1080" loading="lazy" alt="The look on one line: the photo fills the screen, and the clock, the weather, the next events and departures stand side by side along the bottom edge." />
+          </figure>
+        </div>
+      </div>
+      <svg class="ridge to-dusk" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 200V10L0 10L30 15L60 20L90 20L120 21L150 40L180 59L210 65L240 71L270 80L300 83L330 86L360 87L390 83L420 81L450 84L480 88L510 94L540 107L570 116L600 120L630 117L660 107L690 103L720 98L750 90L780 84L810 86L840 91L870 100L900 105L930 96L960 89L990 100L1020 111L1050 109L1080 101L1110 97L1140 97L1170 96L1200 94L1230 91L1260 88L1290 83L1320 78L1350 69L1380 61L1410 63L1440 64V200z"/><path d="M0 200V127L0 127L30 128L60 130L90 120L120 111L150 108L180 105L210 107L240 109L270 106L300 105L330 97L360 89L390 92L420 93L450 89L480 86L510 86L540 84L570 80L600 81L630 86L660 91L690 101L720 111L750 120L780 138L810 142L840 143L870 157L900 163L930 161L960 160L990 160L1020 156L1050 155L1080 156L1110 148L1140 140L1170 151L1200 161L1230 166L1260 169L1290 158L1320 149L1350 161L1380 170L1410 172L1440 175V200z"/></svg>
+    </section>
+
+    <section class="sky dusk" aria-labelledby="dusk">
+      <div class="wrap part centre">
+        <div class="words">
+          <h2 id="dusk"><time>18:00</time> The cats come by</h2>
+          <p>
+            If your household uses <a href="https://darioromano.github.io/Hearth/">Hearth</a> for its shopping lists
+            and recipes, its two cats, Haku and Milo, live on the TV as well. They climb the clock, nap beside the
+            weather and never cover anything you want to read. Their page shows the week's shared quests, who did
+            what, and how last week went.
+          </p>
+        </div>
+        <div class="pictures">
+          <span class="cat haku" aria-hidden="true"></span>
+          <span class="cat milo" aria-hidden="true"></span>
+          <figure class="tv">
+            <img src="img/hearth.jpg" width="1920" height="1080" loading="lazy" alt="The Haku and Milo page: how the two cats are doing, the week's three quests with their progress, each person's points, and a summary of last week." />
+          </figure>
+        </div>
+      </div>
+      <svg class="ridge to-evening" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 200V111L0 111L30 95L60 79L90 67L120 56L150 47L180 41L210 43L240 46L270 53L300 68L330 74L360 80L390 95L420 105L450 103L480 103L510 113L540 120L570 112L600 104L630 97L660 92L690 79L720 67L750 69L780 65L810 55L840 47L870 41L900 39L930 32L960 26L990 30L1020 31L1050 30L1080 28L1110 17L1140 10L1170 16L1200 23L1230 34L1260 45L1290 49L1320 54L1350 64L1380 73L1410 70L1440 65V200z"/><path d="M0 200V88L0 88L30 89L60 89L90 99L120 109L150 108L180 106L210 107L240 109L270 114L300 122L330 118L360 114L390 117L420 119L450 120L480 121L510 130L540 142L570 153L600 163L630 160L660 145L690 138L720 131L750 124L780 130L810 143L840 159L870 173L900 175L930 162L960 151L990 155L1020 164L1050 172L1080 173L1110 166L1140 151L1170 141L1200 131L1230 125L1260 119L1290 102L1320 87L1350 83L1380 80L1410 88L1440 95V200z"/></svg>
+    </section>
+
+    <section class="sky evening" aria-labelledby="evening">
+      <div class="wrap part flip">
+        <div class="words">
+          <h2 id="evening"><time>20:00</time> Something is on after all</h2>
+          <p>
+            Press OK and the app row slides up: YouTube, Netflix, Spotify, Plex and some thirty more, any website,
+            and any program on the Pi. Hold Back to come home from all of them.
+          </p>
+          <dl>
+            <dt>Films</dt>
+            <dd>From a folder, a USB drive or the NAS, with covers. They carry on where you stopped.</dd>
+            <dt>Games</dt>
+            <dd>From your PC through Moonlight, and from RetroArch, on one page of covers.</dd>
+            <dt>Controllers and headphones</dt>
+            <dd>Pair them from the sofa. A controller switches the TV on, and headphones take over the sound.</dd>
+            <dt>Music</dt>
+            <dd>Internet radio, and the TV as a speaker for phones, with Spotify Connect and AirPlay.</dd>
+          </dl>
+        </div>
+        <div class="pictures stagger">
           <figure class="tv">
             <img src="img/apps.jpg" width="1920" height="1080" loading="lazy" alt="The app row along the bottom of the screen, with tiles for the weather, YouTube, Netflix, Spotify and Synology Photos. The selected tile glows in the colour of its icon." />
           </figure>
-        </article>
-
-        <article class="feature">
-          <div class="words">
-            <h3>Your photos, found again</h3>
-            <p>
-              Thousands of photos are easy to keep and hard to look at. PiDash reads where and when they were
-              taken and makes something of it: a map of the places, the trips they tell of, and a quiz for the
-              whole sofa.
-            </p>
-            <ul>
-              <li>Places: a pin for every town, and the photos from there with one press</li>
-              <li>Trips, found by themselves: some days away from home become "Lisbon, September 2023"</li>
-              <li>More from this album, this day or this year; and "five years ago today"</li>
-              <li>Which year was this, and where? Ten photos a round</li>
-            </ul>
-          </div>
           <figure class="tv">
-            <img src="img/quiz.jpg" width="1920" height="1080" loading="lazy" alt="The photo quiz: one of the photos beside the question which year this was, with four years to choose from and the right one marked green." />
+            <img src="img/videos.jpg" width="1920" height="1080" loading="lazy" alt="The Videos page: folders and films with their covers, one of them highlighted and marked as carrying on where it stopped." />
           </figure>
-        </article>
+        </div>
+      </div>
+      <svg class="ridge to-night" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 200V47L0 47L30 44L60 43L90 46L120 49L150 55L180 62L210 71L240 81L270 90L300 96L330 102L360 107L390 107L420 107L450 110L480 112L510 116L540 120L570 117L600 111L630 103L660 87L690 70L720 53L750 40L780 32L810 27L840 26L870 27L900 30L930 38L960 45L990 40L1020 36L1050 44L1080 45L1110 30L1140 21L1170 22L1200 24L1230 29L1260 33L1290 30L1320 28L1350 27L1380 25L1410 17L1440 10V200z"/><path d="M0 200V175L0 175L30 174L60 173L90 166L120 159L150 149L180 137L210 126L240 115L270 115L300 122L330 122L360 122L390 123L420 129L450 135L480 142L510 147L540 144L570 138L600 133L630 129L660 132L690 136L720 139L750 139L780 138L810 134L840 129L870 131L900 133L930 122L960 113L990 116L1020 113L1050 98L1080 88L1110 80L1140 83L1170 96L1200 109L1230 129L1260 146L1290 147L1320 148L1350 146L1380 144L1410 157L1440 168V200z"/></svg>
+    </section>
 
-        <article class="feature flip">
+    <div class="sky night">
+      <section aria-labelledby="night">
+        <div class="wrap part">
           <div class="words">
-            <h3>Films from your own shelves</h3>
+            <h2 id="night"><time>23:00</time> Good night</h2>
             <p>
-              A folder on the Pi, a USB drive or the shared folders of a Synology NAS become a Videos page: folders
-              to walk through with the remote, and a film that plays full screen and carries on where you stopped
-              it.
+              At night only a dim clock is left, and the TV can switch itself off when nobody is there. PiDash is
+              meant to be forgotten about: it can install its own updates between three and five, and starts its
+              browser again should the page ever freeze.
             </p>
-            <ul>
-              <li>Pause, skip back and forward, subtitles and language from the TV's remote</li>
-              <li>Episodes in the order people count: 2 before 10</li>
-              <li>Nothing is copied: a film on the NAS plays from the NAS</li>
-            </ul>
-          </div>
-          <figure class="tv">
-            <img src="img/videos.jpg" width="1920" height="1080" loading="lazy" alt="The Videos page: two columns of folders and films with their sizes, one of them highlighted and marked as carrying on where it stopped." />
-          </figure>
-        </article>
-
-        <article class="feature">
-          <div class="words">
-            <h3>Set up from the sofa</h3>
             <p>
-              Every setting is on the TV and works with arrows, OK and Back, down to an on-screen keyboard for the
-              rare thing that has to be typed. For anything longer, the same page opens on your phone.
+              When something does need you, a status page on the TV says what, in plain words. No terminal needed.
             </p>
-            <ul>
-              <li>English, German, French and Italian</li>
-              <li>Backup and restore in one file</li>
-              <li>A PIN, if little hands should not change things</li>
-            </ul>
           </div>
-          <figure class="tv">
-            <img src="img/keyboard.jpg" width="1920" height="1080" loading="lazy" alt="The settings page on the TV with an on-screen keyboard open, one key highlighted." />
+          <div class="pictures">
+            <figure class="tv">
+            <img src="img/night.jpg" width="1920" height="1080" loading="lazy" alt="Night mode: only a dim clock and the date on a black screen." />
           </figure>
-        </article>
-
-        <article class="feature">
-          <div class="words">
-            <h3>Controllers and headphones</h3>
-            <p>
-              Pair a game controller or headphones over Bluetooth without touching a mouse. A controller then works
-              as a remote for everything, and switching it on switches the TV on, the way a console does. Put
-              headphones on and the sound moves to them; take them off and it is back on the TV.
-            </p>
-            <ul>
-              <li>Battery levels, and a word on the TV when one runs low</li>
-              <li>The screen names the controller's own buttons: ✕ and ○, or A and B</li>
-              <li>A controller that switches the TV on opens your games</li>
-              <li>The controller works inside YouTube and Netflix too</li>
-            </ul>
-          </div>
-          <figure class="tv">
-            <img src="img/bluetooth.jpg" width="1920" height="1080" loading="lazy" alt="The sound and Bluetooth settings on the TV: a paired controller with its battery level, a speaker, and two devices found nearby with a Pair button each." />
-          </figure>
-        </article>
-
-        <article class="feature flip">
-          <div class="words">
-            <h3>It looks after itself</h3>
-            <p>
-              PiDash is meant to be forgotten about. It can install its own updates at night, rests while the TV is
-              off, pauses its animations when the Pi runs hot, and starts its browser again should the page ever
-              freeze. When something does need you, a status page on the TV says what, in plain words.
-            </p>
-            <ul>
-              <li>The TV switches off when nobody has pressed anything for a while, if you like</li>
-              <li>No terminal needed to find out why something is not working</li>
-              <li>Shows the last button it heard, to check a remote</li>
-              <li>Nudges the clock and texts by a few pixels now and then, to spare the screen</li>
-            </ul>
-          </div>
-          <figure class="tv">
-            <img src="img/status.jpg" width="1920" height="1080" loading="lazy" alt="The status page: version, temperature and memory of the Pi, whether the TV answers, which remotes are listened to, and where photos and weather come from." />
-          </figure>
-        </article>
-      </section>
-
-      <section class="facts" aria-labelledby="facts-title">
-        <h2 id="facts-title">Good to know</h2>
-        <div class="grid">
-          <div>
-            <h3>No extra hardware</h3>
-            <p>The TV passes its remote's buttons to the Pi over the HDMI cable. Nothing to buy, nothing to pair.</p>
-          </div>
-          <div>
-            <h3>On top of your desktop</h3>
-            <p>Nothing is flashed and the Pi's start-up is not changed. Leave the dashboard and your desktop is there, as you left it.</p>
-          </div>
-          <div>
-            <h3>No account</h3>
-            <p>Photos come from your own NAS or folder and stay at home; passwords stay on the Pi. From outside it only fetches what you switch on: the weather and the rain radar, your calendar, a map of where a photo was taken, a museum's paintings, and new versions.</p>
-          </div>
-          <div>
-            <h3>Easy on the Pi</h3>
-            <p>One small program with the pages built in. Photos are prepared once, and the screen is drawn no more often than the eye can tell, and not at all while the TV is off.</p>
-          </div>
-          <div>
-            <h3>Removable</h3>
-            <p>It lives in your home folder, plus one small system rule for the remote. One command removes it again.</p>
-          </div>
-          <div>
-            <h3>Free and open</h3>
-            <p>MIT licensed. Read it, change it, or tell it what it should do next.</p>
           </div>
         </div>
       </section>
 
-      <section id="install" class="install" aria-labelledby="install-title">
-        <h2 id="install-title">Install</h2>
-        <p class="lead">
+      <section id="install" class="wrap install" aria-labelledby="install-title">
+        <h2 id="install-title">Put it on your TV</h2>
+        <p>
           You need a Raspberry Pi 5 or 4 with Raspberry Pi OS and its desktop (Bookworm or newer), connected to the TV
           by HDMI and to the internet. Open a terminal on the Pi and run:
         </p>
@@ -238,56 +235,62 @@
           <code id="cmd">curl -fsSL https://raw.githubusercontent.com/DarioRomano/PiDash/main/install.sh | bash</code>
           <button type="button" id="copy" aria-label="Copy the command">Copy</button>
         </div>
-        <p class="small">
-          This downloads the latest release, checks it against its checksums and installs it. Nothing is compiled
-          on the Pi. If you would rather look first, the
-          <a href="https://github.com/DarioRomano/PiDash/blob/main/install.sh">installer</a> is a short script, and the
-          <a href="https://github.com/DarioRomano/PiDash/wiki/Installation">guide</a> has the options, such as
-          starting the dashboard whenever the Pi starts.
+        <p>
+          Then open PiDash from the desktop menu. It asks three things, with the remote: your language, your town for
+          the weather, and where your photos are.
         </p>
-        <p class="small">
-          PiDash also runs on other ARM boards and on ordinary PCs with Debian, Ubuntu, Fedora or Arch, and, as the
-          dashboard alone for any browser, in a container. The guide says
+        <p>
+          The command downloads the latest release, checks it against its checksums and installs it. If you would
+          rather look first, the <a href="https://github.com/DarioRomano/PiDash/blob/main/install.sh">installer</a> is a short script, and the
+          <a href="https://github.com/DarioRomano/PiDash/wiki/Installation">guide</a> has the options, such as starting with the desktop. PiDash also
+          runs on other ARM boards, on ordinary Linux PCs and in a container:
           <a href="https://github.com/DarioRomano/PiDash/wiki/Other-computers">what to expect on each</a>.
         </p>
         <p class="actions">
-          <a class="button" href="https://github.com/DarioRomano/PiDash/wiki">Read the guide</a>
-          <a class="button" href="https://github.com/DarioRomano/PiDash/releases/latest">Latest release</a>
+          <a class="button primary" href="https://github.com/DarioRomano/PiDash/wiki">Read the guide</a>
+          <a class="button" href="https://github.com/DarioRomano/PiDash/releases/latest">See the latest release</a>
         </p>
       </section>
-    </main>
 
-    <footer class="foot">
-      <p>
-        PiDash is made by Dario Romano and released under the
-        <a href="https://github.com/DarioRomano/PiDash/blob/main/LICENSE">MIT License</a>.
-      </p>
-      <p>
-        The pictures behind the clock in these screenshots were drawn for this page. YouTube, Netflix, Spotify, Plex,
-        Synology and the other names belong to their owners; PiDash only opens them and is not affiliated with any of
-        them.
-      </p>
-    </footer>
+      <section class="wrap facts" aria-labelledby="facts-title">
+        <h2 id="facts-title">Good to know</h2>
+        <dl>
+          <div>
+            <dt>No extra hardware</dt>
+            <dd>The TV passes its remote's buttons to the Pi over the HDMI cable. A phone can stand in as remote, mouse and keyboard.</dd>
+          </div>
+          <div>
+            <dt>On top of your desktop</dt>
+            <dd>Nothing is flashed and the way the Pi starts is not changed. One command removes PiDash again.</dd>
+          </div>
+          <div>
+            <dt>No account</dt>
+            <dd>Photos stay at home and passwords stay on the Pi. From outside it fetches only what you switch on, such as the weather.</dd>
+          </div>
+          <div>
+            <dt>Set up from the sofa</dt>
+            <dd>Every setting is on the TV, with an on-screen keyboard, and on your phone. In English, German, French and Italian.</dd>
+          </div>
+          <div>
+            <dt>At home with the rest</dt>
+            <dd>Tiles for Home Assistant, a page for your Pi&#8209;hole, a code that lets guests onto the Wi-Fi.</dd>
+          </div>
+          <div>
+            <dt>Free and open</dt>
+            <dd>MIT licensed. Read it, change it, or <a href="https://github.com/DarioRomano/PiDash/issues">say what it should do next</a>.</dd>
+          </div>
+        </dl>
+      </section>
 
-    <script>
-      // The one thing on this page that needs a script: copying the command.
-      const button = document.getElementById("copy");
-      button.addEventListener("click", async () => {
-        const text = document.getElementById("cmd").textContent;
-        try {
-          await navigator.clipboard.writeText(text);
-          button.textContent = "Copied";
-        } catch {
-          // No clipboard here: select the command so that it can be copied by hand.
-          const range = document.createRange();
-          range.selectNodeContents(document.getElementById("cmd"));
-          const selection = getSelection();
-          selection.removeAllRanges();
-          selection.addRange(range);
-          button.textContent = "Selected";
-        }
-        setTimeout(() => (button.textContent = "Copy"), 2000);
-      });
-    </script>
+      <footer class="wrap foot">
+        <p>PiDash is made by Dario Romano and released under the <a href="https://github.com/DarioRomano/PiDash/blob/main/LICENSE">MIT License</a>.</p>
+        <p>
+          The landscapes on this page were drawn for it. YouTube, Netflix, Spotify, Plex, Synology and the other names
+          belong to their owners; PiDash only opens them and is not affiliated with any of them.
+        </p>
+      </footer>
+    </div>
+
+    <script src="page.js"></script>
   </body>
 </html>

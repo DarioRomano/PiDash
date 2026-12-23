@@ -28,7 +28,7 @@ LDFLAGS   = -s -w -X main.version=$(VERSION)
 INSTALL_FLAGS ?=
 APP_DIR   = .local/share/pidash
 
-.PHONY: dev dev-backend dev-web build build-web build-pi deploy install install-local uninstall lint test e2e integration clean dist release site-shots
+.PHONY: dev dev-backend dev-web build build-web build-pi deploy install install-local uninstall lint test e2e integration clean dist release site-shots site-demo
 
 dev:
 	@$(MAKE) -j2 dev-backend dev-web
@@ -97,6 +97,12 @@ e2e:
 site-shots:
 	@test -x bin/pidash || (echo 'bin/pidash is missing: run "make build" first'; exit 1)
 	cd web && node ../scripts/site-shots.cjs
+
+# Makes the dashboard to try on the project page (site/demo) again: the real
+# pages, and a recording of what the Pi would answer. Needs the same.
+site-demo:
+	@test -x bin/pidash || (echo 'bin/pidash is missing: run "make build" first'; exit 1)
+	node scripts/site-demo.cjs
 
 dist: build-web
 	scripts/dist.sh $(VERSION)

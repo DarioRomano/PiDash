@@ -83,7 +83,8 @@ whoever saved it, does not stay in it.
 ## The project page
 
 The page at [darioromano.github.io/PiDash](https://darioromano.github.io/PiDash/)
-is the `site/` folder: one HTML file, one stylesheet, and screenshots. A push
+is the `site/` folder: one HTML file, a stylesheet, a small script,
+screenshots, and a dashboard to try (`site/demo/`). A push
 to `main` that changes it publishes it (`.github/workflows/pages.yml`); for
 that, the repository's **Settings → Pages → Source** must be set to **GitHub
 Actions**, once.
@@ -94,6 +95,18 @@ them, with sample pictures that are drawn for the purpose:
 ```sh
 make build && make site-shots
 ```
+
+The dashboard to try is the real one: the pages as they are built, with a
+recording of what the Pi would answer, made from the development mode. What
+stands in for the Pi is `scripts/site-demo/shim.js`. Nothing in `site/demo/`
+is edited by hand; when the dashboard has changed, make it again:
+
+```sh
+make build && make site-demo
+```
+
+Both need Python 3 with numpy and Pillow. `web/e2e/site.test.cjs` opens the
+page and presses the remote on it.
 
 ## Releasing
 

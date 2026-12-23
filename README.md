@@ -4,6 +4,9 @@ A calm screen for the TV when nothing is on: your photos, the time and the
 weather, with YouTube, Netflix, your games and your films one press away.
 It runs on a Raspberry Pi and is driven by the TV's own remote.
 
+**[Try it in your browser](https://darioromano.github.io/PiDash/)**, with a
+remote to press.
+
 ![The dashboard: a photo, the clock, the weather](site/img/dashboard.jpg)
 
 ## What it does

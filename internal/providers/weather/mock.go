@@ -3,6 +3,7 @@ package weather
 import (
 	"context"
 	"math"
+	"os"
 	"time"
 )
 
@@ -17,8 +18,14 @@ func (Mock) Interval() time.Duration { return time.Minute }
 
 // Fetch implements providers.Provider.
 func (Mock) Fetch(context.Context) (any, error) {
-	now := time.Now().UTC()
-	midnight := now.Truncate(24 * time.Hour)
+	// UTC, unless the TZ variable names another zone: the pictures for the
+	// project page are taken at the hour that suits them.
+	zone, err := time.LoadLocation(os.Getenv("TZ"))
+	if err != nil {
+		zone = time.UTC
+	}
+	now := time.Now().In(zone)
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, zone)
 	sunrise, sunset := 7, 17
 	isDay := func(t time.Time) bool { return t.Hour() >= sunrise && t.Hour() < sunset }
 	// A mild autumn day: coolest before dawn, warmest mid-afternoon.
@@ -30,7 +37,7 @@ func (Mock) Fetch(context.Context) (any, error) {
 
 	st := State{
 		Location: "Sampleville", Latitude: 47.3769, Longitude: 8.5417,
-		Timezone: "UTC",
+		Timezone: zone.String(),
 		Units:    Units{Temperature: "°C", Wind: "km/h", Precipitation: "mm"},
 		Current: Current{
 			Time: now.Format(time.RFC3339), Temperature: temp(now, 9), FeelsLike: temp(now, 9) - 2.1,

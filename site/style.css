@@ -1,232 +1,248 @@
-/* The project page. One dark theme, like the dashboard it shows: the
-   screenshots are the colour on this page, everything else stays out of
-   their way. */
+/* The project page. It runs through one day: each part has the sky of its hour,
+   taken from the landscapes the dashboard shows here, and the hills between
+   two parts are in the colour of the one that follows. */
+
+@font-face {
+  font-family: "Overpass";
+  src: url("fonts/overpass.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 
 :root {
-  --bg: #0b0d12;
-  --panel: #131722;
-  --line: rgba(255, 255, 255, 0.09);
-  --fg: #f4f5f7;
-  --dim: #a6adbb;
-  --accent: #7cc4ff;
-  --width: 1120px;
-  --font: Inter, "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --ink: #16203d;
+  --dawn-top: #c4d8f1;
+  --dawn-low: #f8cfc8;
+  --morning: #e3eef3;
+  --afternoon: #9ed0f0;
+  --dusk: #f2a7b4;
+  --evening: #46306e;
+  --night: #0d1331;
+  --width: 1240px;
+  --gutter: clamp(20px, 4vw, 48px);
 }
 
 * { box-sizing: border-box; margin: 0; }
-
-html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 
 body {
-  background:
-    radial-gradient(1100px 620px at 72% -140px, rgba(92, 122, 196, 0.22), transparent 70%),
-    radial-gradient(900px 560px at 8% 22%, rgba(196, 122, 150, 0.09), transparent 70%),
-    var(--bg);
-  background-repeat: no-repeat;
-  color: var(--fg);
-  font-family: var(--font);
-  font-size: 17px;
+  /* Drawn for road signs, to be read from afar: as a clock across the room is. */
+  font-family: "Overpass", system-ui, sans-serif;
+  font-size: 18px;
   line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  color: var(--ink);
+  background: var(--night);
+  overflow-x: hidden;
 }
 
-a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 4px; }
 
-/* --- Top bar ------------------------------------------------------------------ */
+.wrap { width: min(var(--width), 100% - 2 * var(--gutter)); margin-inline: auto; }
 
-.top {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px max(20px, calc((100vw - var(--width)) / 2));
-  background: rgba(11, 13, 18, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--line);
-}
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--fg); font-weight: 650; font-size: 19px; letter-spacing: -0.01em; text-decoration: none; }
-.brand svg { width: 26px; height: 26px; color: var(--accent); }
-.top nav { display: flex; gap: 6px; }
-.top nav a { color: var(--dim); text-decoration: none; font-size: 15px; padding: 6px 12px; border-radius: 9px; }
-.top nav a:hover { color: var(--fg); background: rgba(255, 255, 255, 0.06); }
+/* --- The skies and the hills ----------------------------------------------------- */
 
-main { width: min(var(--width), 100% - 40px); margin: 0 auto; }
+.sky { position: relative; }
+.dawn { background: linear-gradient(var(--dawn-top), var(--dawn-low) 88%); }
+.morning { background: var(--morning); }
+.afternoon { background: var(--afternoon); }
+.dusk { background: var(--dusk); }
+.evening { background: var(--evening); color: #f3edfb; }
+.night { background: var(--night); color: #e6e9f6; }
 
-/* --- Hero ---------------------------------------------------------------------- */
+.ridge { display: block; width: 100%; height: clamp(70px, 13vw, 200px); margin-bottom: -1px; }
+.ridge path { fill: var(--next); }
+.ridge .far { opacity: 0.45; }
+.to-morning { --next: var(--morning); }
+.to-afternoon { --next: var(--afternoon); }
+.to-dusk { --next: var(--dusk); }
+.to-evening { --next: var(--evening); }
+.to-night { --next: var(--night); }
 
-.hero { padding: 84px 0 40px; text-align: center; }
-.eyebrow { color: var(--accent); font-size: 14px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; margin-bottom: 18px; }
-h1 {
-  font-size: clamp(36px, 6.2vw, 68px);
-  line-height: 1.06;
-  letter-spacing: -0.03em;
-  font-weight: 700;
-  max-width: 16ch;
-  margin: 0 auto 24px;
-  text-wrap: balance;
-}
-.lead { color: var(--dim); font-size: clamp(17px, 1.9vw, 20px); max-width: 62ch; margin: 0 auto; text-wrap: pretty; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 30px; }
+/* --- Top ------------------------------------------------------------------------- */
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; text-decoration: none; }
+.brand svg { width: 28px; height: 28px; }
+.top nav { display: flex; gap: clamp(14px, 3vw, 30px); }
+.top nav a { font-weight: 600; font-size: 17px; text-decoration: none; padding-block: 8px; }
+.top nav a:hover { text-decoration: underline; }
+
+.hero { display: grid; grid-template-columns: 8fr 5fr; gap: 24px 56px; align-items: end; padding-block: clamp(20px, 3.500vw, 48px) clamp(28px, 3.500vw, 48px); }
+h1 { font-size: clamp(38px, 4.300vw, 60px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; text-wrap: balance; }
+.intro { font-size: 19px; line-height: 1.5; text-wrap: pretty; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 .button {
   display: inline-block;
-  padding: 12px 22px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--fg);
-  font-weight: 600;
-  font-size: 16px;
+  padding: 12px 22px 10px; /* the typeface sits a little high in its line */
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.3;
   text-decoration: none;
-  transition: background-color 0.15s ease, transform 0.15s ease;
 }
-.button:hover { background: rgba(255, 255, 255, 0.1); }
-.button:active { transform: translateY(1px); }
-.button.primary { background: var(--accent); border-color: var(--accent); color: #06121d; }
-.button.primary:hover { background: #a3d6ff; }
+.button:focus-visible { border-radius: 999px; }
+.button:hover { background: rgb(255 255 255 / 0.25); }
+.button.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.button.primary:hover { background: #263563; border-color: #263563; }
+.night .button:hover { background: rgb(255 255 255 / 0.12); }
+.night .button.primary { background: #ffd58f; border-color: #ffd58f; color: var(--ink); }
+.night .button.primary:hover { background: #ffe5b8; border-color: #ffe5b8; }
 
-/* --- Screenshots, framed like the TV they were taken for ------------------------ */
+/* --- The TV, and its remote --------------------------------------------------------- */
 
-.tv {
-  position: relative;
-  border-radius: 14px;
-  padding: 7px;
-  background: linear-gradient(160deg, #262b38, #0d0f15 60%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 30px 70px -20px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.6);
-}
-.tv img { display: block; width: 100%; height: auto; border-radius: 8px; background: #05060a; }
-.tv.big { margin: 64px auto 0; padding: 10px; border-radius: 20px; }
-.tv.big img { border-radius: 11px; }
-/* The glow a bright screen throws on the wall behind it. */
-.tv.big::before {
-  content: "";
+.tv { position: relative; background: #05060c; padding: 5px 5px 8px; border-radius: 6px; }
+.tv img { display: block; width: 100%; height: auto; border-radius: 2px; }
+.night .tv, .evening .tv { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); }
+
+/* As large as leaves the whole TV in the window. */
+.try { display: grid; grid-template-columns: minmax(0, max(620px, (100svh - 400px) * 1.76)) 168px; justify-content: space-between; gap: 18px 44px; align-items: center; }
+.tv.big { padding: 8px 8px 13px; border-radius: 9px; cursor: pointer; }
+/* Its feet, on the ground the hint is written on. */
+.tv.big::before, .tv.big::after { content: ""; position: absolute; top: 100%; width: 9%; height: 14px; background: #05060c; clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
+.tv.big::before { left: 12%; }
+.tv.big::after { right: 12%; }
+.tv.big { overflow: visible; }
+.tv iframe {
   position: absolute;
-  inset: 6% 4% -4%;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgba(255, 170, 130, 0.3), transparent);
-  filter: blur(46px);
-}
-
-/* --- Features ------------------------------------------------------------------- */
-
-.features { display: grid; gap: clamp(64px, 10vw, 128px); padding: clamp(72px, 10vw, 128px) 0; }
-.feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
-/* Every other one the other way round; the picture keeps the wider column. */
-.feature.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-.feature.flip .words { order: 2; }
-.feature h3 { font-size: clamp(26px, 3.2vw, 36px); line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 16px; text-wrap: balance; }
-.feature p { color: var(--dim); text-wrap: pretty; }
-.feature ul { list-style: none; padding: 0; margin-top: 22px; display: grid; gap: 10px; }
-.feature li { position: relative; padding-left: 26px; }
-.feature li::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 0.62em;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-/* --- Good to know --------------------------------------------------------------- */
-
-.facts { padding-bottom: clamp(72px, 10vw, 128px); }
-h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.025em; line-height: 1.1; margin-bottom: 36px; }
-.facts .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.facts .grid > div { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px 24px 26px; }
-.facts h3 { font-size: 19px; letter-spacing: -0.01em; margin-bottom: 8px; }
-.facts p { color: var(--dim); font-size: 16px; }
-
-/* --- Install -------------------------------------------------------------------- */
-
-.install {
-  margin-bottom: clamp(64px, 9vw, 110px);
-  padding: clamp(32px, 6vw, 64px);
-  border-radius: 28px;
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(124, 196, 255, 0.09), rgba(124, 196, 255, 0.02)), var(--panel);
-  text-align: center;
-}
-.install h2 { margin-bottom: 18px; }
-.command {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  max-width: 960px;
-  margin: 30px auto 0;
-  padding: 8px;
-  border-radius: 16px;
-  background: #06080c;
-  border: 1px solid var(--line);
-  text-align: left;
-}
-.command code {
-  flex: 1;
-  min-width: 0;
-  align-self: center;
-  padding: 8px 12px;
-  font-family: var(--mono);
-  font-size: 15px;
-  line-height: 1.5;
-  color: #dbe7f5;
-  overflow-x: auto;
-  white-space: nowrap;
-}
-.command button {
-  flex: 0 0 auto;
-  min-width: 92px;
-  padding: 0 18px;
+  left: 8px;
+  top: 8px;
+  width: 1920px;
+  height: 1080px;
   border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #06121d;
-  font: inherit;
-  font-weight: 650;
-  font-size: 15px;
-  cursor: pointer;
+  transform: scale(var(--scale, 0.5));
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 0.6s;
+  pointer-events: none;
 }
-.command button:hover { background: #a3d6ff; }
-.small { color: var(--dim); font-size: 15px; max-width: 70ch; margin: 22px auto 0; text-wrap: pretty; }
+.tv iframe.ready { opacity: 1; }
 
-/* --- Foot ------------------------------------------------------------------------ */
-
-.foot {
-  width: min(var(--width), 100% - 40px);
-  margin: 0 auto;
-  padding: 28px 0 56px;
-  border-top: 1px solid var(--line);
-  color: var(--dim);
-  font-size: 14px;
+.remote {
   display: grid;
-  gap: 8px;
+  gap: 26px;
+  justify-items: center;
+  padding: 22px 16px 96px;
+  border-radius: 40px;
+  background: #1c2440;
+  color: #fff;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.16), 0 18px 30px -14px rgb(22 32 61 / 0.55);
 }
-.foot p { max-width: 86ch; }
+.remote button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.remote button:focus-visible { outline: 3px solid #ffd58f; outline-offset: -2px; }
+.pad {
+  display: grid;
+  grid-template: "a up b" 40px "left ok right" 56px "c down d" 40px / 40px 56px 40px;
+  border-radius: 50%;
+  background: #313c63;
+}
+.pad button { display: grid; place-items: center; }
+.pad svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
+[data-press="up"] { grid-area: up; }
+[data-press="left"] { grid-area: left; }
+[data-press="right"] { grid-area: right; }
+[data-press="down"] { grid-area: down; }
+.remote .ok { grid-area: ok; border-radius: 50%; background: #ffd58f; color: var(--ink); font-weight: 800; padding-top: 3px; }
+.remote .back { padding: 10px 22px 7px; border-radius: 999px; background: #313c63; font-weight: 700; font-size: 16px; line-height: 1.3; }
+.remote button:hover { color: #ffd58f; }
+.remote .ok:hover { color: var(--ink); background: #ffe5b8; }
+.remote button:active, .remote button.down { transform: scale(0.93); }
+/* Where to begin, until a button was pressed. */
+.remote:not(.used) .ok { animation: here 2.4s ease-out 1.2s 4; }
+@keyframes here {
+  from { box-shadow: 0 0 0 0 rgb(255 213 143 / 0.8); }
+  60%, to { box-shadow: 0 0 0 26px rgb(255 213 143 / 0); }
+}
 
-/* --- Narrow screens -------------------------------------------------------------- */
+.looks { grid-column: 1; border: 0; padding: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.looks legend { float: left; padding: 3px 8px 0 0; font-weight: 800; }
+.looks label { position: relative; cursor: pointer; }
+.looks input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.looks span { display: block; padding: 8px 16px 5px; border: 2px solid rgb(22 32 61 / 0.35); border-radius: 999px; font-weight: 700; font-size: 16px; line-height: 1.3; }
+.looks label:hover span { border-color: var(--ink); }
+.looks :checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.looks :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-@media (max-width: 860px) {
-  .feature, .feature.flip { grid-template-columns: minmax(0, 1fr); }
-  .feature.flip .words { order: 0; }
-  .facts .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hint { grid-column: 1; font-size: 17px; line-height: 1.5; padding-top: 8px; max-width: 74ch; }
+@media (hover: none) { .keys { display: none; } }
+
+/* --- The hours of the day -------------------------------------------------------------- */
+
+.part { display: grid; grid-template-columns: 5fr 7fr; gap: 40px clamp(32px, 5vw, 72px); align-items: center; padding-block: clamp(36px, 5vw, 72px) clamp(20px, 3vw, 44px); }
+.flip .words { order: 2; }
+.part.flip { grid-template-columns: 7fr 5fr; }
+
+h2 { font-size: clamp(27px, 2.700vw, 36px); line-height: 1.15; letter-spacing: -0.022em; font-weight: 800; text-wrap: balance; }
+h2 time { display: block; font-size: clamp(76px, 9vw, 128px); line-height: 0.95; letter-spacing: -0.055em; font-weight: 700; font-variant-numeric: tabular-nums; margin-left: -0.04em; margin-bottom: 0.06em; }
+.words p { margin-top: 16px; max-width: 60ch; text-wrap: pretty; }
+.words dl { margin-top: 22px; }
+.words dt { font-weight: 800; line-height: 1.35; }
+.words dd { line-height: 1.5; margin-bottom: 14px; }
+
+.stagger { display: grid; }
+.stagger .tv:first-child { width: 88%; }
+.stagger .tv:last-child { width: 62%; justify-self: end; margin-top: -9%; }
+
+.centre { grid-template-columns: 1fr; justify-items: center; }
+.centre .words { display: grid; grid-template-columns: 5fr 7fr; gap: 0 clamp(32px, 5vw, 72px); align-items: end; }
+.centre .pictures { position: relative; width: min(920px, 100%); margin-top: 84px; }
+
+/* Haku and Milo, as PiDash draws them, at twice and a half their size. */
+.cat { position: absolute; z-index: 1; bottom: 100%; width: 160px; height: 110px; image-rendering: pixelated; background-size: auto 100%; }
+.haku { left: 10%; background-image: url("img/haku.png"); animation: breathe 3.2s steps(1) infinite; }
+.milo { right: 8%; background-image: url("img/milo.png"); }
+@keyframes breathe { 50% { background-position-x: 100%; } }
+
+/* --- Night: installing, and the small print ----------------------------------------------- */
+
+.install { padding-block: clamp(56px, 8vw, 120px) 0; }
+.install > p:not(.actions) { margin-top: 18px; max-width: 68ch; text-wrap: pretty; }
+.install h2, .facts h2 { font-size: clamp(34px, 4.500vw, 56px); letter-spacing: -0.03em; }
+.command { display: flex; align-items: center; gap: 14px; margin-top: 24px; padding: 8px 8px 8px 22px; border-radius: 14px; background: #05081a; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18); }
+.command code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding-block: 12px; font: 16px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+.command button { flex: none; min-width: 104px; padding: 13px 18px 10px; border: 0; border-radius: 9px; background: #ffd58f; color: var(--ink); font: 700 17px/1.3 "Overpass", system-ui, sans-serif; cursor: pointer; }
+.command button:hover { background: #ffe5b8; }
+.command button:focus-visible { outline-color: #fff; border-radius: 9px; }
+
+.facts { padding-block: clamp(56px, 8vw, 120px) 0; }
+.facts dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px clamp(28px, 4vw, 56px); margin-top: 30px; }
+.facts dt { font-weight: 800; font-size: 20px; line-height: 1.3; }
+.facts dd { margin-top: 4px; line-height: 1.55; }
+
+.foot { padding-block: clamp(56px, 7vw, 100px) 44px; font-size: 16px; color: #b3bad6; display: grid; gap: 8px; }
+.foot p { max-width: 82ch; }
+
+/* --- Smaller screens ------------------------------------------------------------------------ */
+
+@media (max-width: 900px) {
+  .hero, .part, .part.flip, .centre .words { grid-template-columns: minmax(0, 1fr); }
+  .flip .words { order: 0; }
+  .facts dl { grid-template-columns: 1fr 1fr; }
+  .try { grid-template-columns: minmax(0, 1fr); justify-content: normal; justify-items: center; gap: 30px; }
+  .looks { padding-top: 0; justify-content: center; }
+  .hint { padding-top: 0; }
+  /* The remote lies on its side. */
+  .remote { display: flex; align-items: center; gap: 28px; padding: 14px 34px 14px 16px; border-radius: 90px; }
 }
 @media (max-width: 560px) {
-  body { font-size: 16px; }
-  .hero { padding-top: 52px; }
-  .top nav a { padding: 6px 8px; }
-  .facts .grid { grid-template-columns: 1fr; }
-  .command { flex-direction: column; }
-  .command code { align-self: stretch; } /* as wide as the box, and scrolls inside it */
-  .command button { padding: 12px; }
-  .tv.big { margin-top: 44px; padding: 6px; border-radius: 14px; }
-  .tv.big img { border-radius: 9px; }
+  body { font-size: 17px; }
+  .looks legend { width: 100%; padding: 0; text-align: center; }
+  .tv.big::before, .tv.big::after { height: 7px; }
+  .tv.big { width: calc(100% + 2 * var(--gutter) - 12px); }
+  .facts dl { grid-template-columns: 1fr; gap: 22px; }
+  .stagger .tv:first-child, .stagger .tv:last-child { width: 100%; }
+  .stagger .tv:last-child { margin-top: 14px; }
+  .command { flex-direction: column; align-items: stretch; padding: 8px 14px 14px; }
+  .command code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cat { width: 108px; height: 74px; }
+  .centre .pictures { margin-top: 52px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .haku, .remote:not(.used) .ok { animation: none; }
+  .tv iframe { transition: none; }
 }
