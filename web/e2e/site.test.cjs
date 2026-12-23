@@ -82,6 +82,30 @@ test("the dashboard on the project page works with the remote beside it", async 
   await page.context().close();
 });
 
+test("the looks can be tried on", async () => {
+  const page = await openPage(base, "/PiDash/");
+  await page.waitForSelector("#screen iframe.ready", { timeout: 20000 });
+  const demo = page.frames().find((f) => f.url().includes("/demo/"));
+  const look = () => demo.evaluate(() => document.getElementById("stage").dataset.look);
+  assert.equal(await look(), "full");
+  // Also with a page open over the dashboard: it is closed, for the look to be seen.
+  await page.click('[data-press="select"]');
+  await page.waitForTimeout(300);
+  await page.click('[data-press="select"]');
+  await demo.waitForFunction(() => document.getElementById("stage").classList.contains("panel-open"));
+  for (const [name, label] of [["framed", "Framed"], ["line", "On one line"], ["full", "Classic"]]) {
+    await page.click(`#looks label:has-text("${label}")`);
+    await demo.waitForFunction((name) => document.getElementById("stage").dataset.look === name, name);
+    assert.equal(await demo.evaluate(() => document.getElementById("stage").matches(".panel-open, .rail-open")), false);
+  }
+  // Their typeface is there too.
+  await page.click('#looks label:has-text("Framed")');
+  await demo.waitForFunction(() => [...document.fonts].some((f) => /Bricolage/.test(f.family) && f.status === "loaded"));
+  assert.deepEqual(missing, []);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
 test("the arrow keys drive it only while the remote is in use", async () => {
   const page = await openPage(base, "/PiDash/");
   await page.waitForSelector("#screen iframe.ready", { timeout: 20000 });

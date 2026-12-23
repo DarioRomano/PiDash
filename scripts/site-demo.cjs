@@ -118,7 +118,7 @@ const FIRST = ["first-light.jpg", "morning-mist.jpg", "ridges.jpg", "blue-hour.j
     playlist.items.sort((a, b) => place(a) - place(b));
     get["/api/photos/playlist"] = JSON.stringify(playlist);
 
-    get["/api/hearth"] = JSON.stringify({ ...JSON.parse(get["/api/hearth"]), upcoming: upcoming().slice(1, 2) }); // one line: with the app row open there is no room for more
+    get["/api/hearth"] = JSON.stringify({ ...JSON.parse(get["/api/hearth"]), upcoming: upcoming() });
 
     fs.rmSync(OUT, { recursive: true, force: true });
     for (const dir of ["assets", "photos", "covers", "icons"]) fs.mkdirSync(path.join(OUT, dir), { recursive: true });
@@ -151,6 +151,15 @@ const FIRST = ["first-light.jpg", "morning-mist.jpg", "ridges.jpg", "blue-hour.j
     // The dashboard's page and code, with addresses that work in a folder.
     let html = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
     for (const [, name] of html.matchAll(/"\/assets\/([^"]+)"/g)) {
+      if (name.endsWith(".css")) {
+        // Its fonts stand beside it.
+        const css = fs.readFileSync(path.join(DIST, "assets", name), "utf8").replace(/url\((["']?)\/assets\/([^"')]+)\1\)/g, (_, quote, font) => {
+          fs.copyFileSync(path.join(DIST, "assets", font), path.join(OUT, "assets", font));
+          return `url(${font})`;
+        });
+        fs.writeFileSync(path.join(OUT, "assets", name), css);
+        continue;
+      }
       let code = fs.readFileSync(path.join(DIST, "assets", name), "utf8");
       if (name.endsWith(".js")) code = code.replaceAll('"/settings?from=tv"', '"settings.html?from=tv"');
       fs.writeFileSync(path.join(OUT, "assets", name), code);

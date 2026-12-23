@@ -157,6 +157,15 @@ h1 { font-size: clamp(38px, 4.300vw, 60px); line-height: 1.04; letter-spacing: -
   60%, to { box-shadow: 0 0 0 26px rgb(255 213 143 / 0); }
 }
 
+.looks { grid-column: 1; border: 0; padding: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.looks legend { float: left; padding: 3px 8px 0 0; font-weight: 800; }
+.looks label { position: relative; cursor: pointer; }
+.looks input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.looks span { display: block; padding: 8px 16px 5px; border: 2px solid rgb(22 32 61 / 0.35); border-radius: 999px; font-weight: 700; font-size: 16px; line-height: 1.3; }
+.looks label:hover span { border-color: var(--ink); }
+.looks :checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.looks :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+
 .hint { grid-column: 1; font-size: 17px; line-height: 1.5; padding-top: 8px; max-width: 74ch; }
 @media (hover: none) { .keys { display: none; } }
 
@@ -213,12 +222,14 @@ h2 time { display: block; font-size: clamp(76px, 9vw, 128px); line-height: 0.95;
   .flip .words { order: 0; }
   .facts dl { grid-template-columns: 1fr 1fr; }
   .try { grid-template-columns: minmax(0, 1fr); justify-content: normal; justify-items: center; gap: 30px; }
-  .hint { grid-row: 3; padding-top: 0; }
+  .looks { padding-top: 0; justify-content: center; }
+  .hint { padding-top: 0; }
   /* The remote lies on its side. */
   .remote { display: flex; align-items: center; gap: 28px; padding: 14px 34px 14px 16px; border-radius: 90px; }
 }
 @media (max-width: 560px) {
   body { font-size: 17px; }
+  .looks legend { width: 100%; padding: 0; text-align: center; }
   .tv.big::before, .tv.big::after { height: 7px; }
   .tv.big { width: calc(100% + 2 * var(--gutter) - 12px); }
   .facts dl { grid-template-columns: 1fr; gap: 22px; }

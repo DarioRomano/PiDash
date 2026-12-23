@@ -34,6 +34,7 @@ function press(button) {
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || e.source !== demo?.contentWindow || !e.data?.pidashReady) return;
   ready = true;
+  if (look() !== "full") show(look()); // also when it comes back from its settings
   demo.classList.add("ready");
   for (const button of waiting) press(button);
   waiting = [];
@@ -47,6 +48,15 @@ remote.addEventListener("click", (e) => {
 screen.addEventListener("click", () => {
   ok.focus({ preventScroll: true });
   press("select");
+});
+
+// The look of the dashboard, chosen under the TV; on the real one, in the settings.
+const looks = document.getElementById("looks");
+const look = () => looks.querySelector(":checked").value;
+const show = (name) => demo.contentWindow.postMessage({ pidashLook: name }, location.origin);
+looks.addEventListener("change", () => {
+  load();
+  if (ready) show(look());
 });
 
 // With the remote in use, the keyboard is one too. Enter and Space press the

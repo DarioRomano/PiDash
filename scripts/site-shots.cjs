@@ -98,15 +98,18 @@ async function start(config, before = async () => {}) {
   return { pi, page, remote, showPhoto, focusTile };
 }
 
+/** Has the pretend household's Hearth know what is on. */
+async function withCalendar(page) {
+  await page.route("**/api/hearth", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), upcoming: upcoming() } });
+  });
+  await page.reload();
+}
+
 /** A morning at home: what is on, the next trams, a cat on the clock; and the cats' own page. */
 async function atHome() {
-  const { pi, page, remote, showPhoto, focusTile } = await start(AT_HOME + CONFIG, async (page) => {
-    await page.route("**/api/hearth", async (route) => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, json: { ...(await res.json()), upcoming: upcoming() } });
-    });
-    await page.reload();
-  });
+  const { pi, page, remote, showPhoto, focusTile } = await start(CONFIG + AT_HOME, withCalendar);
   await showPhoto("May 18, 2023");
   // Until both cats are on the screen and have lain down.
   await page.waitForFunction(() => [...document.querySelectorAll("#cats .tv-cat-box")].every((b) => b.getBoundingClientRect().left > 0), null, { timeout: 30000 });
@@ -119,6 +122,17 @@ async function atHome() {
   await page.waitForTimeout(3000); // the cats leave for their page
   await shot(page, "hearth");
   await pi.stop();
+}
+
+/** The two other looks, on photos that show what they do. */
+async function looks() {
+  for (const [look, date] of [["framed", "October 5, 2024"], ["line", "June 21, 2025"]]) {
+    const { pi, page, showPhoto } = await start(`look = "${look}"\n` + CONFIG + AT_HOME.replace("cats_stay = true", "no_cats = true"), withCalendar);
+    await showPhoto(date);
+    await shot(page, "look-" + look);
+    await page.context().close();
+    await pi.stop();
+  }
 }
 
 /** The app row, in the evening. */
@@ -235,7 +249,7 @@ async function night() {
     await shot(settings, "keyboard");
 
     await atHome();
-    for (const [hour, take] of [[20, evening], [23, night]]) {
+    for (const [hour, take] of [[15, looks], [20, evening], [23, night]]) {
       await closeBrowser(); // the next one takes up the new hour
       atHour(hour);
       await take();

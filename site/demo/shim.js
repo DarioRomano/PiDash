@@ -72,8 +72,19 @@
         this.dispatchEvent(new Event("open"));
         for (const e of events) say(e.type, retime(e.data));
       });
+      // Another look: the Pi would send its settings again with it. What is
+      // open over the dashboard is closed, for the look to be seen.
+      const dress = (look) => {
+        const stage = document.getElementById("stage");
+        for (let i = 0; i < 4 && stage.matches(".panel-open, .rail-open, .photo-bar-open"); i++) say("input", JSON.stringify({ action: "back" }));
+        const config = JSON.parse(events.find((e) => e.type === "config").data);
+        config.display.look = look;
+        say("config", JSON.stringify(config));
+      };
       addEventListener("message", (e) => {
-        if (e.origin !== location.origin || typeof e.data?.pidashButton !== "string") return;
+        if (e.origin !== location.origin) return;
+        if (typeof e.data?.pidashLook === "string") return dress(e.data.pidashLook);
+        if (typeof e.data?.pidashButton !== "string") return;
         document.getElementById("toast").classList.remove("visible"); // read, and gone on from
         say("input", JSON.stringify({ action: e.data.pidashButton }));
       });

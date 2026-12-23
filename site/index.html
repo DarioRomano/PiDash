@@ -71,6 +71,12 @@
             </div>
             <button type="button" data-press="back" class="back">Back</button>
           </div>
+          <fieldset class="looks" id="looks">
+            <legend>Its look</legend>
+            <label><input type="radio" name="look" value="full" checked /><span>Classic</span></label>
+            <label><input type="radio" name="look" value="line" /><span>On one line</span></label>
+            <label><input type="radio" name="look" value="framed" /><span>Framed</span></label>
+          </fieldset>
           <p class="hint">
             This is PiDash itself, with sample photos and a made-up household. Press OK on the remote.
             <span class="keys">Arrow keys, Enter and Esc work too, once you have pressed a button.</span>
@@ -120,6 +126,8 @@
             were taken.
           </p>
           <dl>
+            <dt>Three looks</dt>
+            <dd>The photo across the whole screen, with everything else in its corners or on one line below; or framed, on a wall that takes its colour from the photo.</dd>
             <dt>Trips</dt>
             <dd>Some days away from home become “Lisbon, September 2023”, by themselves.</dd>
             <dt>Places</dt>
@@ -130,9 +138,12 @@
             <dd>Paintings from a museum, for when the photos should rest.</dd>
           </dl>
         </div>
-        <div class="pictures">
+        <div class="pictures stagger">
           <figure class="tv">
-            <img src="img/quiz.jpg" width="1920" height="1080" loading="lazy" alt="The photo quiz: one of the photos beside the question which year this was, with four years to choose from and the right one marked green." />
+            <img src="img/look-framed.jpg" width="1920" height="1080" loading="lazy" alt="The framed look: the photo hangs on a wall in a deep shade of its own colour, with the clock under it and the weather, the calendar and the departures to its right." />
+          </figure>
+          <figure class="tv">
+            <img src="img/look-line.jpg" width="1920" height="1080" loading="lazy" alt="The look on one line: the photo fills the screen, and the clock, the weather, the next events and departures stand side by side along the bottom edge." />
           </figure>
         </div>
       </div>
