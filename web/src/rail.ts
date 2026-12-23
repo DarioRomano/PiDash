@@ -17,7 +17,6 @@ export interface RailItem {
   movable?: boolean;
 }
 
-const TILE_PITCH = 284; // tile width + gap, in design pixels
 const VIEW_WIDTH = 1920;
 
 /**
@@ -29,6 +28,10 @@ export class Rail {
   private focus = 0;
   private opened = false;
   private preferred = "";
+  /** Tile width + gap, in design pixels; the look of the dashboard decides. */
+  pitch = 284;
+  /** Room kept clear after the last tile, for a row that runs up to the edge of the screen. */
+  endRoom = 0;
   private announced: string | null = null;
 
   /** Called when another tile becomes the selected one; null when the rail closes. */
@@ -323,11 +326,11 @@ export class Rail {
 
     if (!scroll) return;
     // Keep the focused tile on screen when there are more tiles than fit.
-    const avail = this.root.clientWidth || VIEW_WIDTH;
-    const total = this.items.length * TILE_PITCH;
+    const avail = (this.root.clientWidth || VIEW_WIDTH) - this.endRoom;
+    const total = this.items.length * this.pitch;
     let offset = 0;
     if (total > avail) {
-      const centre = this.focus * TILE_PITCH + TILE_PITCH / 2;
+      const centre = this.focus * this.pitch + this.pitch / 2;
       offset = Math.max(0, Math.min(total - avail, centre - avail / 2));
     }
     this.strip.style.transform = `translateX(${-offset}px)`;

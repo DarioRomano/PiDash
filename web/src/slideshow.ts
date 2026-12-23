@@ -80,6 +80,11 @@ export class Slideshow {
     return this.playlist.length > 0;
   }
 
+  /** The photo or clip on screen, for taking its colour. */
+  get shown(): HTMLElement | null {
+    return this.current;
+  }
+
   get isPaused() {
     return this.paused;
   }

@@ -9,6 +9,7 @@
 //   grid, videos, places          the pages that fill the screen
 //   menu, quickmenus              short lists: Bluetooth, restarting
 //   music, soundtile, sleeptimer  now playing and radio; two tiles that act when pressed
+//   look                          full screen, on one line, or framed on a wall
 //   night, agenda, weather        night mode, the calendar, the weather
 //   hud, screen                   mouse and touch; fitting the screen and keeping it awake
 //   notify                        the line of text at the bottom, and requests to the Pi
@@ -23,6 +24,7 @@ import { Help } from "./help";
 import { Hud } from "./hud";
 import { setButtonNames, setLanguage, t } from "./i18n";
 import { Input } from "./input";
+import { Look } from "./look";
 import { Menu } from "./menu";
 import { NowPlaying, Radio } from "./music";
 import { Night } from "./night";
@@ -124,6 +126,7 @@ let viewLocked = false;
 function applyView() {
   const now = VIEWS[view];
   overlay.dataset.view = now;
+  stage.dataset.view = now;
   // A painting always has its label, as on a museum's wall.
   overlay.dataset.caption = now === "all" || artOn ? "on" : captionSet;
   overlay.dataset.weather = now === "all" ? "full" : weatherSet;
@@ -216,8 +219,10 @@ function updateAmbient() {
 }
 
 let shownPhoto: PhotoItem | null = null;
+const look = new Look(stage);
 const slideshow = new Slideshow($("#backdrop"), (item) => {
   photoShowing = item !== null;
+  look.paintWall(slideshow.shown);
   shownPhoto = item;
   updateAmbient();
   showCaption(item);
@@ -315,6 +320,7 @@ const photoBar: PhotoBar = new PhotoBar(
     void activateRailItem(item);
   },
   (open) => {
+    if (open) look.makeRoom();
     stage.classList.toggle("photo-bar-open", open);
     updateSuspended();
   },
@@ -438,6 +444,7 @@ const rail = new Rail(
   $("#rail-strip"),
   activateRailItem,
   (open) => {
+    if (open) look.makeRoom();
     stage.classList.toggle("rail-open", open);
     ambient.setLifted(open);
     railActivity();
@@ -995,7 +1002,11 @@ function applyConfig(cfg: ClientConfig) {
     hiddenTiles = hiddenNow;
     rail.setItems(railItems());
   }
-  stage.dataset.clock = d.clock_position || "bottom-left";
+  look.set(d.look || "full", d.safe_area);
+  rail.pitch = look.tilePitch;
+  rail.endRoom = look.margin;
+  // The four corners belong to the full screen; the other looks have a place for everything.
+  stage.dataset.clock = look.placed ? "bottom-left" : d.clock_position || "bottom-left";
   stage.dataset.clockSize = d.clock_size || "large";
   stage.dataset.clockStyle = d.clock_style || "bold";
   // Settings from before these two existed said it all with one word.

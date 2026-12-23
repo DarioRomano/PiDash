@@ -153,18 +153,34 @@ html, body {
   flex-direction: column;
   align-items: flex-end;
   gap: 34px;
+  justify-content: flex-end;
+  max-height: 100%;
   transition: transform 0.35s ease;
 }
+/* The app row lifts the column by 330px. What no longer fits below the top of
+   the screen is taken from the end of the calendar, so that the next events stay. */
+#stage.rail-open #side { max-height: calc(100% - 330px); }
+#departures, #weather { flex: none; }
+/* Events that do not fit wrap into a second column, which is cut off: whole
+   lines go, never half of one. The margin leaves the texts their shadows. The
+   next event, a day and a line, always has its room. */
 #agenda {
   width: 620px;
+  min-height: 78px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-flow: column wrap;
+  justify-content: flex-end;
+  align-content: flex-start;
+  gap: 6px 80px;
+  overflow: clip;
+  overflow-clip-margin: 40px;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
   transition: opacity 0.4s ease;
 }
-.agenda-day { margin-top: 14px; font-size: 24px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-dim); text-align: right; }
-.agenda-day:first-child { margin-top: 0; }
+#agenda > * { width: 100%; }
+.agenda-first { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.agenda-first:first-child { margin-top: 0; }
+.agenda-day { font-size: 24px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-dim); text-align: right; }
 .agenda-event { display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; font-size: 34px; line-height: 1.2; }
 .agenda-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-time { flex: 0 0 auto; min-width: 110px; text-align: right; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
@@ -204,6 +220,7 @@ html, body {
 #stage[data-clock-size="small"] #date { font-size: 28px; margin-top: 8px; }
 
 /* Night mode: a dim clock on black, nothing else. */
+#stage.night #overlay #caption { opacity: 0; }
 #stage.night #backdrop, #stage.night #scrim, #stage.night #caption, #stage.night #weather,
 #stage.night #agenda, #stage.night #departures, #stage.night #status, #stage.night #hud { opacity: 0; }
 #stage.night #overlay { opacity: 0.32; }
@@ -215,11 +232,36 @@ html, body {
 #scrim {
   position: absolute;
   inset: -24px;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+/* Two sheets: a light one for the clock and the weather, dark in the two
+   corners where they stand and leaving the rest of the photo as it is; and
+   a deeper one that comes forward when the app row lifts the texts to the
+   middle of the photo. Changing from one to the other only blends them. */
+#scrim::before, #scrim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.35s ease;
+}
+#scrim::before {
+  background:
+    radial-gradient(58% 62% at 0% 100%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.4) 45%, rgba(0, 0, 0, 0) 100%),
+    radial-gradient(50% 62% at 100% 100%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.4) 45%, rgba(0, 0, 0, 0) 100%),
+    linear-gradient(to top, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0) 26%);
+}
+#scrim::after {
   background:
     linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.35) 30%, rgba(0, 0, 0, 0) 60%),
     linear-gradient(to right, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 50%);
-  pointer-events: none;
+  opacity: 0;
 }
+/* A clock at the top stands on the darkening from the left, or on the texts' own shadow. */
+#stage:is(.rail-open, .photo-bar-open, [data-clock^="top"]) #scrim::after { opacity: 1; }
+#stage:is(.rail-open, .photo-bar-open, [data-clock^="top"]) #scrim::before { opacity: 0; }
+/* "Only the photo" is the photo as it is: there is no text to darken it for. */
+#stage[data-view="photo"]:not(.rail-open, .photo-bar-open) #scrim { opacity: 0; }
 
 #overlay {
   position: absolute;
@@ -279,10 +321,10 @@ html, body {
   cursor: pointer;
 }
 .w-now { display: flex; align-items: center; justify-content: flex-end; gap: 10px; line-height: 1; }
-.w-icon { width: 120px; height: 120px; }
+.w-icon { width: 100px; height: 100px; }
 .w-icon svg { width: 100%; height: 100%; display: block; }
-.w-temp { font-size: 124px; font-weight: 600; letter-spacing: -0.03em; }
-.w-line { margin-top: 8px; font-size: 38px; color: var(--fg-dim); }
+.w-temp { font-size: 96px; font-weight: 500; letter-spacing: -0.03em; }
+.w-line { margin-top: 8px; font-size: 34px; color: var(--fg-dim); }
 .w-hilo { margin-left: 22px; color: var(--fg); }
 .w-extra {
   height: 34px;
@@ -297,6 +339,8 @@ html, body {
 #overlay[data-weather="off"] #weather { display: none; }
 /* Rain about to start, bad air: said in every layout, since it is news. */
 .w-soon { margin-top: 10px; font-size: 28px; font-weight: 600; color: var(--fg); white-space: pre; }
+
+.w-soon i { font-style: normal; }
 
 /* Photo caption: only in the "detailed" overlay. */
 #caption {

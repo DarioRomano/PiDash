@@ -1,0 +1,106 @@
+/* What the looks "framed" and "line" share (look.ts): the photo gives its
+   colour to everything around it, from the words to the pages, and the tiles
+   of the app row are small and flat, with only the chosen one named. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("./fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("./fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+#stage[data-tinted] {
+  --font: "Bricolage Grotesque", Inter, "Inter Variable", system-ui, sans-serif;
+  --fg: oklch(0.96 0.012 var(--wall-hue));
+  --fg-dim: oklch(0.8 0.03 var(--wall-hue));
+  --accent: oklch(0.86 0.09 var(--wall-hue));
+  --wall: oklch(0.3 var(--wall-chroma) var(--wall-hue));
+  --wall-raised: oklch(0.38 var(--wall-chroma) var(--wall-hue));
+  --wall-deep: oklch(0.23 calc(var(--wall-chroma) * 0.8) var(--wall-hue));
+  color: var(--fg);
+  font-family: var(--font);
+}
+
+/* The words come back over "only the photo" while the app row or the photo's bar is open. */
+#stage[data-tinted][data-view="photo"].rail-open #overlay,
+#stage[data-tinted][data-view="photo"].photo-bar-open #overlay { opacity: 1; }
+
+/* A column with nothing in it takes no room. */
+#stage[data-tinted] #side > [hidden] { display: none; }
+
+/* --- The tiles of the app row --- */
+
+#stage[data-tinted] #rail-strip { gap: 28px; padding: 0; }
+#stage[data-tinted] .tile {
+  flex: 0 0 120px;
+  height: 156px;
+  display: grid;
+  grid-template: 120px 36px / max-content max-content;
+  align-items: end;
+  justify-items: start;
+  column-gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+/* Plain tiles (Settings, Performance) have nothing left to leave out here. */
+#stage[data-tinted] .tile.focused { background: none; }
+#stage[data-tinted] :is(.tile-glow, .tile-num) { display: none; }
+#stage[data-tinted] .tile-art {
+  grid-area: 1 / 1 / 2 / 3;
+  width: 120px;
+  height: 120px;
+  padding: 23px;
+  border-radius: 26px;
+  background: var(--wall-raised);
+}
+#stage[data-tinted] .tile.focused .tile-art { box-shadow: 0 0 0 4px var(--wall), 0 0 0 9px var(--fg); }
+/* Only the chosen tile says its name, and has the room to say all of it. */
+#stage[data-tinted] :is(.tile-label, .tile-sub) { display: none; max-width: none; min-height: 0; font-size: 24px; line-height: 1; white-space: nowrap; }
+#stage[data-tinted] .tile.focused :is(.tile-label, .tile-sub:not(:empty)) { display: block; }
+#stage[data-tinted] .tile-label { grid-area: 2 / 1; letter-spacing: 0; }
+#stage[data-tinted] .tile-sub { grid-area: 2 / 2; }
+#stage[data-tinted] .tile.running .tile-art::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #6fd08c;
+}
+#stage[data-tinted] .tile.moving { transform: translateY(-14px); }
+#stage[data-tinted] .tile.moving::before, #stage[data-tinted] .tile.moving::after { top: 60px; z-index: 1; font-size: 22px; }
+#stage[data-tinted] .tile.moving::before { left: 4px; }
+#stage[data-tinted] .tile.moving::after { left: 96px; right: auto; }
+#stage[data-tinted] #rail-hint { position: absolute; right: var(--margin); bottom: 0; margin: 0; font-size: 20px; text-shadow: none; }
+
+#stage[data-tinted] .pb-row { background: var(--wall-raised); border: 0; box-shadow: none; }
+#stage[data-tinted] .pb-label { align-items: flex-start; justify-content: center; text-shadow: none; }
+
+/* A light that says all is well says it in the full look only. */
+#stage[data-tinted] .dot.ok { display: none; }
+
+/* --- The pages: on the same wall, deeper --- */
+
+#stage[data-tinted] :is(#help, #status-panel, #wifi-panel, #photo-info, #whatsnew, #grid-page, #places, #quiz, #radar, #pihole, #hearth, #weather-panel) {
+  background-color: var(--wall-deep);
+  box-shadow: 0 0 0 24px var(--wall-deep);
+}
+#stage[data-tinted] #weather-panel { --panel: var(--wall-deep); }
+#stage[data-tinted] :is(.wp-temp, .wp-value) { font-stretch: 75%; }
+#stage[data-tinted] .wp-track { background: var(--wall-raised); }
+#stage[data-tinted] :is(.menu-box, #hud, #volume, #held, #toast) { background: var(--wall-deep); }

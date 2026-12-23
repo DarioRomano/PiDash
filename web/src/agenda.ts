@@ -76,6 +76,7 @@ export class Agenda {
     const date = new Intl.DateTimeFormat(this.locale, { weekday: "short", day: "numeric", month: "short" });
 
     const rows: HTMLElement[] = [];
+    let lines = 0;
     let lastDay = "";
     // Both calendars in time order; the same event in both (a shared birthday) once.
     const seen = new Set<string>();
@@ -91,18 +92,11 @@ export class Agenda {
       const start = new Date(ev.start);
       const end = new Date(ev.end);
       if (end.getTime() <= now.getTime() && !(ev.allDay && end.getTime() > today)) continue; // over
-      if (rows.filter((r) => r.className === "agenda-event").length >= LINES) break;
+      if (lines++ >= LINES) break;
       // An event that began earlier and is still going on belongs to today.
       const day = Math.max(dayStart(start), today);
       const days = Math.round((day - today) / 86_400_000);
       const label = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 7 ? weekday.format(day) : date.format(day);
-      if (label !== lastDay) {
-        lastDay = label;
-        const h = document.createElement("div");
-        h.className = "agenda-day";
-        h.textContent = label;
-        rows.push(h);
-      }
       const row = document.createElement("div");
       row.className = "agenda-event";
       const when = document.createElement("span");
@@ -112,7 +106,20 @@ export class Agenda {
       what.className = "agenda-title";
       what.textContent = ev.title;
       row.append(what, when);
-      rows.push(row);
+      if (label === lastDay) {
+        rows.push(row);
+        continue;
+      }
+      // A day and its first event are one piece: where room is short, the day
+      // is not left standing without anything under it.
+      lastDay = label;
+      const h = document.createElement("div");
+      h.className = "agenda-day";
+      h.textContent = label;
+      const first = document.createElement("div");
+      first.className = "agenda-first";
+      first.append(h, row);
+      rows.push(first);
     }
     this.root.replaceChildren(...rows);
     this.root.hidden = rows.length === 0;
