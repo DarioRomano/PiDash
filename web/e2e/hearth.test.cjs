@@ -227,6 +227,51 @@ test("starting the dashboard does not draw every picture of the cats", async () 
   await page.context().close();
 });
 
+test("the app row leaves the next event on the screen; later ones give way, whole, and come back", async () => {
+  const day = (plus) => {
+    const d = new Date();
+    d.setDate(d.getDate() + plus);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const events = [1, 2, 3].map((n) => ({ kind: "event", date: day(n), allDay: true, title: `Event ${n}`, icon: "" }));
+  // Which events are to be read, and whether everything in the column is where it belongs.
+  const look = (page) =>
+    page.evaluate(() => {
+      const box = (id) => document.getElementById(id).getBoundingClientRect();
+      const agenda = box("agenda");
+      const lines = [...document.querySelectorAll("#agenda .agenda-day, #agenda .agenda-event")].filter((e) => e.getBoundingClientRect().left < agenda.right);
+      return {
+        events: lines.filter((e) => e.className === "agenda-event").map((e) => e.textContent),
+        onScreen: lines.every((e) => e.getBoundingClientRect().top >= 0),
+        apart: lines.every((e) => e.getBoundingClientRect().bottom <= box("departures").top) && box("departures").bottom <= box("weather").top,
+        clearOfRow: !document.getElementById("rail").classList.contains("open") || box("weather").bottom <= box("rail").top,
+      };
+    });
+  // The usual screen, and one with the widest margin for a TV that cuts off its edges.
+  for (const display of ['clock_position = "bottom-left"', 'clock_position = "top-right"', "safe_area = 0.1"]) {
+    const own = await startPiDash(`${display}\n${HEARTH}\n[departures]\nstop = "Lake"\n`);
+    try {
+      const { page, remote } = await ready(own.base);
+      await household(page, { ...(await gameOf(own.base)), upcoming: events });
+      await page.reload();
+      await page.waitForFunction(() => /Event 3/.test(document.getElementById("agenda").textContent) && !document.getElementById("departures").hidden && !document.getElementById("weather").hidden, null, { timeout: 20000 });
+      await page.waitForTimeout(1000);
+      const before = await look(page);
+      if (!display.startsWith("safe_area")) assert.deepEqual(before.events, ["Event 1", "Event 2", "Event 3"], display);
+      await remote.press("select");
+      await page.waitForTimeout(700); // the row has opened
+      assert.deepEqual(await look(page), { events: ["Event 1"], onScreen: true, apart: true, clearOfRow: true }, display);
+      await remote.press("back");
+      await page.waitForTimeout(700);
+      assert.deepEqual(await look(page), before, display);
+      assert.deepEqual(page.problems, []);
+      await page.context().close();
+    } finally {
+      await own.stop();
+    }
+  }
+});
+
 test("Hearth's calendar shows in the agenda, in time order and without the dinners", async () => {
   const { page } = await ready(pi.base);
   const game = await gameOf(pi.base);
