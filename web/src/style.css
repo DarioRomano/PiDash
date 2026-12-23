@@ -153,18 +153,34 @@ html, body {
   flex-direction: column;
   align-items: flex-end;
   gap: 34px;
+  justify-content: flex-end;
+  max-height: 100%;
   transition: transform 0.35s ease;
 }
+/* The app row lifts the column by 330px. What no longer fits below the top of
+   the screen is taken from the end of the calendar, so that the next events stay. */
+#stage.rail-open #side { max-height: calc(100% - 330px); }
+#departures, #weather { flex: none; }
+/* Events that do not fit wrap into a second column, which is cut off: whole
+   lines go, never half of one. The margin leaves the texts their shadows. The
+   next event, a day and a line, always has its room. */
 #agenda {
   width: 620px;
+  min-height: 78px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-flow: column wrap;
+  justify-content: flex-end;
+  align-content: flex-start;
+  gap: 6px 80px;
+  overflow: clip;
+  overflow-clip-margin: 40px;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
   transition: opacity 0.4s ease;
 }
-.agenda-day { margin-top: 14px; font-size: 24px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-dim); text-align: right; }
-.agenda-day:first-child { margin-top: 0; }
+#agenda > * { width: 100%; }
+.agenda-first { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.agenda-first:first-child { margin-top: 0; }
+.agenda-day { font-size: 24px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fg-dim); text-align: right; }
 .agenda-event { display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; font-size: 34px; line-height: 1.2; }
 .agenda-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-time { flex: 0 0 auto; min-width: 110px; text-align: right; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
