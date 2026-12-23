@@ -268,7 +268,7 @@ export class WeatherView {
       `<div class="w-line">${esc(conditionText(c.code))}` +
       (today ? `<span class="w-hilo">${deg(today.max)} / ${deg(today.min)}</span>` : "") +
       `</div>` +
-      (notices.length ? `<div class="w-soon" data-no-translate>${esc(notices.join("  ·  "))}</div>` : "") +
+      (notices.length ? `<div class="w-soon" data-no-translate>${notices.map((n) => `<span>${esc(n)}</span>`).join('<i>  ·  </i>')}</div>` : "") +
       `<div class="w-extra">${esc(s.location)}  ·  ${esc(t("Feels like {t}", { t: deg(c.feelsLike) }))}  ·  ${esc(t("Rain {p}%", { p: rain }))}</div>`;
   }
 

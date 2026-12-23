@@ -74,7 +74,7 @@ interface Info {
     share?: { host: string; name: string; folder: string; username: string; passwordSet: boolean };
     folderPath: string;
   };
-  screen: { nightStart: string; nightEnd: string; language: string; clockPosition: string; clockSize: string; clockStyle?: string; eveningDim?: string; view: string; caption?: string; weatherDetail?: string; lockView?: boolean; background: string; performance?: string; tiles?: string; backgroundFps?: number; sounds?: boolean; processor?: string };
+  screen: { nightStart: string; nightEnd: string; language: string; look?: string; clockPosition: string; clockSize: string; clockStyle?: string; eveningDim?: string; view: string; caption?: string; weatherDetail?: string; lockView?: boolean; background: string; performance?: string; tiles?: string; backgroundFps?: number; sounds?: boolean; processor?: string };
   calendar: { links: CalendarLink[] };
   departures?: { stop: string; walk: number };
   home: { url: string; tokenSet: boolean; entities: string[] };
@@ -210,6 +210,7 @@ function readForm() {
     screen: {
       ...(val("n-start") ? { nightStart: val("n-start"), nightEnd: val("n-end") || "07:00" } : { nightStart: "", nightEnd: "" }),
       language: val("d-language"),
+      look: val("d-look"),
       clockPosition: val("d-position"),
       clockSize: val("d-size"),
       clockStyle: val("d-style"),
@@ -333,6 +334,8 @@ function fill(i: Info) {
   language.replaceChildren(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
   language.value = i.screen.language || "en";
   setLanguage(language.value);
+  $<HTMLSelectElement>("d-look").value = i.screen.look || "full";
+  showLook();
   $<HTMLSelectElement>("d-position").value = i.screen.clockPosition || "bottom-left";
   $<HTMLSelectElement>("d-size").value = i.screen.clockSize || "large";
   $<HTMLSelectElement>("d-style").value = i.screen.clockStyle || "bold";
@@ -1379,7 +1382,13 @@ saveBtn.addEventListener("click", async () => {
   }
 });
 
-for (const id of ["w-location", "w-units", "w-radar", "p-source", "s-url", "s-user", "s-pass", "s-tls", "s-quality", "i-url", "i-key", "i-tls", "i-quality", "sh-host", "sh-name", "sh-folder", "sh-user", "sh-pass", "p-interval", "p-motion", "p-pairs", "p-today", "p-videos", "p-map", "n-start", "n-end", "h-url", "h-token", "ph-url", "ph-pass", "ph-tls", "ph-lists", "sys-auto", "tv-idle", "bt-off", "p-odd", "p-art", "sys-resolution", "sys-cool", "snd-follow", "spk-spotify", "spk-airplay", "spk-name", "dep-stop", "dep-walk", "sys-games", "sys-games-page", "sys-games-pad", "v-source", "v-folders", "l-pin", "wf-name", "wf-pass", "wf-open", "wf-hidden", "d-language", "d-position", "d-size", "d-style", "d-dim", "d-caption", "d-weather", "d-lock", "d-background", "d-performance", "d-tiles", "d-processor", "d-fps", "d-sounds"]) {
+/** Framed, the clock has its place under the photo: there is no corner to choose. */
+function showLook() {
+  $("d-position-field").hidden = $<HTMLSelectElement>("d-look").value === "framed";
+}
+$("d-look").addEventListener("change", showLook);
+
+for (const id of ["w-location", "w-units", "w-radar", "p-source", "s-url", "s-user", "s-pass", "s-tls", "s-quality", "i-url", "i-key", "i-tls", "i-quality", "sh-host", "sh-name", "sh-folder", "sh-user", "sh-pass", "p-interval", "p-motion", "p-pairs", "p-today", "p-videos", "p-map", "n-start", "n-end", "h-url", "h-token", "ph-url", "ph-pass", "ph-tls", "ph-lists", "sys-auto", "tv-idle", "bt-off", "p-odd", "p-art", "sys-resolution", "sys-cool", "snd-follow", "spk-spotify", "spk-airplay", "spk-name", "dep-stop", "dep-walk", "sys-games", "sys-games-page", "sys-games-pad", "v-source", "v-folders", "l-pin", "wf-name", "wf-pass", "wf-open", "wf-hidden", "d-language", "d-look", "d-position", "d-size", "d-style", "d-dim", "d-caption", "d-weather", "d-lock", "d-background", "d-performance", "d-tiles", "d-processor", "d-fps", "d-sounds"]) {
   $(id).addEventListener("input", refresh);
   $(id).addEventListener("change", refresh);
 }

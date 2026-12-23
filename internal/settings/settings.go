@@ -219,8 +219,9 @@ type Screen struct {
 	// NightStart and NightEnd ("HH:MM") bound the night mode; both empty is off.
 	NightStart string `json:"nightStart"`
 	NightEnd   string `json:"nightEnd"`
-	// Language, ClockPosition, ClockSize and View: empty leaves config.toml in charge.
+	// Language, Look, ClockPosition, ClockSize and View: empty leaves config.toml in charge.
 	Language      string `json:"language,omitempty"`
+	Look          string `json:"look,omitempty"`
 	ClockPosition string `json:"clockPosition,omitempty"`
 	ClockSize     string `json:"clockSize,omitempty"`
 	ClockStyle    string `json:"clockStyle,omitempty"`
@@ -813,7 +814,7 @@ func applyPage(base config.Config, f File, installed []desktop.Entry) (config.Co
 			from string
 			to   *string
 		}{
-			{sc.Language, &cfg.Display.Language}, {sc.ClockPosition, &cfg.Display.ClockPosition},
+			{sc.Language, &cfg.Display.Language}, {sc.Look, &cfg.Display.Look}, {sc.ClockPosition, &cfg.Display.ClockPosition},
 			{sc.ClockSize, &cfg.Display.ClockSize}, {sc.View, &cfg.Display.View}, {sc.Background, &cfg.Display.Background},
 			{sc.ClockStyle, &cfg.Display.ClockStyle}, {sc.EveningDim, &cfg.Display.EveningDim},
 			{sc.Performance, &cfg.Display.Performance}, {sc.Tiles, &cfg.Display.Tiles}, {sc.Processor, &cfg.Display.Processor},
@@ -1159,7 +1160,7 @@ func (s *Store) View() View {
 				Username: cfg.Photos.Share.Username, PasswordSet: cfg.Photos.Share.Password != ""},
 		},
 		Screen: Screen{NightStart: cfg.Display.NightStart, NightEnd: cfg.Display.NightEnd, Language: cfg.Display.Language,
-			ClockPosition: cfg.Display.ClockPosition, ClockSize: cfg.Display.ClockSize, ClockStyle: cfg.Display.ClockStyle, EveningDim: cfg.Display.EveningDim, View: cfg.Display.View, Background: cfg.Display.Background,
+			Look: cfg.Display.Look, ClockPosition: cfg.Display.ClockPosition, ClockSize: cfg.Display.ClockSize, ClockStyle: cfg.Display.ClockStyle, EveningDim: cfg.Display.EveningDim, View: cfg.Display.View, Background: cfg.Display.Background,
 			Performance: cfg.Display.Performance, BackgroundFPS: &cfg.Display.BackgroundFPS, Tiles: cfg.Display.Tiles, Processor: cfg.Display.Processor,
 			Caption: cfg.Display.Caption, WeatherDetail: cfg.Display.WeatherDetail, LockView: &cfg.Display.LockView,
 			Sounds: boolPtr(cfg.Display.Sounds)},

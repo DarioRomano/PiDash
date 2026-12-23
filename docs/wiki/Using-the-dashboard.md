@@ -113,6 +113,13 @@ Under **Screen** on the settings page:
 - **Language:** English, German, French or Italian, for the dashboard, the
   settings and the dates. Messages that come from the Pi itself, such as "the
   NAS cannot be reached", stay in English.
+- **Look of the dashboard:** *full screen* shows the photo across the whole
+  screen, with the texts on top of it. *Framed* hangs the photo on a wall that
+  takes its colour from it, and changes with it: the clock stands under the
+  photo, the weather, the calendar and the departures to its right, and the app
+  row opens beside the clock, so nothing ever covers the photo. ▼ steps to only
+  the photo there too, across the whole screen. The clock has its fixed place
+  in this look; its size and style can be chosen as below.
 - **Clock position and size:** any of the four corners, in three sizes. The
   calendar takes the bottom corner the clock leaves free.
 - **Clock style:** bold numbers, slim numbers, or a clock with hands. The

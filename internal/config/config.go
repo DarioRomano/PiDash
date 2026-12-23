@@ -219,6 +219,10 @@ type Display struct {
 	EveningDim string `toml:"evening_dim" json:"evening_dim"`
 	// Language of everything on screen: "en", "de", "fr" or "it".
 	Language string `toml:"language" json:"language"`
+	// Look is how the dashboard is laid out: "full" (default), the photo
+	// across the whole screen with the texts on top of it, or "framed", the
+	// photo hung on a wall in its own colour with the texts beside it.
+	Look string `toml:"look" json:"look"`
 	// ClockPosition is the corner the clock sits in: "bottom-left" (default),
 	// "bottom-right", "top-left" or "top-right".
 	ClockPosition string `toml:"clock_position" json:"clock_position"`
@@ -1022,6 +1026,7 @@ func (c Config) validate() error {
 		of    []string
 	}{
 		{"language", &c.Display.Language, []string{"en", "de", "fr", "it"}},
+		{"look", &c.Display.Look, []string{"full", "framed"}},
 		{"clock_position", &c.Display.ClockPosition, []string{"bottom-left", "bottom-right", "top-left", "top-right"}},
 		{"clock_size", &c.Display.ClockSize, []string{"large", "medium", "small"}},
 		{"clock_style", &c.Display.ClockStyle, []string{"bold", "slim", "analog"}},

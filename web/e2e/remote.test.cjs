@@ -258,11 +258,11 @@ for (const how of ["press", "keyboard", "both"]) {
     const { page, remote } = await settingsOnTV(pi.base, "screen");
     assert.equal(await highlighted(page), "d-language", "the first control of the category is highlighted");
     await remote[how]("down");
-    assert.equal(await highlighted(page), "d-position");
+    assert.equal(await highlighted(page), "d-look");
     await remote[how]("down");
-    assert.equal(await highlighted(page), "d-size", "a second Down moves on by one, not two");
+    assert.equal(await highlighted(page), "d-position", "a second Down moves on by one, not two");
     await remote[how]("up");
-    assert.equal(await highlighted(page), "d-position");
+    assert.equal(await highlighted(page), "d-look");
     await page.context().close();
     const weather = await settingsOnTV(pi.base, "info");
     await weather.remote[how]("down");
@@ -843,6 +843,104 @@ test("the clock can be numbers or a clock with hands", async () => {
   } finally {
     await own.stop();
   }
+});
+
+// --- The framed look -----------------------------------------------------------------
+
+test("framed, nothing lies on the photo, with the app row open or closed", async () => {
+  const boxes = (page) =>
+    page.evaluate(() => {
+      const box = (e) => {
+        const r = e.getBoundingClientRect();
+        return { id: e.id || e.className, l: r.left, t: r.top, r: r.right, b: r.bottom };
+      };
+      const seen = ["time", "dial", "date", "caption", "weather", "agenda", "departures", "photo-bar"].map((id) => document.getElementById(id));
+      // Tiles further along the row than the screen reaches are not looked at.
+      if (document.getElementById("rail").classList.contains("open")) seen.push(...document.querySelectorAll(".tile"), document.getElementById("rail-hint"));
+      return {
+        photo: box(document.getElementById("backdrop")),
+        rest: seen.filter((e) => e.checkVisibility({ opacityProperty: true })).map(box).filter((b) => b.r > b.l && b.l < 1920),
+        hue: getComputedStyle(document.getElementById("stage")).getPropertyValue("--wall-hue"),
+      };
+    });
+  const clear = ({ photo, rest }, when) => {
+    assert.ok(rest.length >= 3, `${when}: there is something beside the photo`);
+    for (const b of rest) {
+      assert.ok(b.l >= photo.r || b.t >= photo.b, `${when}: ${b.id} lies on the photo: ${JSON.stringify([b, photo])}`);
+      if (!/tile/.test(b.id)) assert.ok(b.r <= 1920 && b.b <= 1080, `${when}: ${b.id} reaches past the screen`);
+    }
+  };
+  for (const more of ["", 'clock_style = "analog"\nsafe_area = 0.08\n', 'language = "de"\nclock_position = "top-right"\nclock_24h = false\n']) {
+    const own = await startPiDash('look = "framed"\ncaption = "on"\npixel_shift = 0\n' + more + APPS + '\n[departures]\nstop = "Lake"\n');
+    try {
+      const page = await openPage(own.base);
+      const remote = remoteFor(page, own.base);
+      await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo") && !document.getElementById("departures").hidden, null, { timeout: 20000 });
+      await page.waitForTimeout(800);
+      const closed = await boxes(page);
+      clear(closed, "closed");
+      assert.match(closed.hue, /^\d+$/, "the wall has a colour from the photo");
+
+      await remote.press("select");
+      await page.waitForTimeout(700);
+      const open = await boxes(page);
+      clear(open, "app row");
+      assert.deepEqual(open.photo, closed.photo, "the photo stays where it is");
+      const [time, tile] = [open.rest.find((b) => b.id === "time" || b.id === "dial"), open.rest.find((b) => /tile/.test(b.id))];
+      assert.ok(tile.l > time.r, "the row begins beside the clock");
+      await remote.press("back");
+
+      await remote.press("up");
+      await page.waitForTimeout(500);
+      clear(await boxes(page), "what can be done with the photo");
+      await remote.press("back");
+
+      // Down: everything, then only the photo, across the whole screen.
+      await remote.press("down");
+      await remote.press("down");
+      if ((await page.evaluate(() => document.getElementById("stage").dataset.view)) !== "photo") await remote.press("down");
+      await page.waitForTimeout(900);
+      const { photo } = await boxes(page);
+      assert.deepEqual([photo.l, photo.t, photo.r, photo.b], [0, 0, 1920, 1080], "only the photo fills the screen");
+      assert.deepEqual(page.problems, []);
+      await page.context().close();
+    } finally {
+      await own.stop();
+    }
+  }
+});
+
+test("the look is chosen in the settings, where a framed clock has no corner to choose", async () => {
+  const own = await startPiDash(APPS);
+  try {
+    const page = await openPage(own.base, "/settings#screen");
+    const corner = () => page.evaluate(() => document.getElementById("d-position").checkVisibility());
+    await page.waitForFunction(() => document.getElementById("d-look").value === "full" && document.getElementById("d-look").checkVisibility());
+    assert.equal(await corner(), true);
+    await page.selectOption("#d-look", "framed");
+    assert.equal(await corner(), false);
+    await page.click("#save");
+    for (let i = 0; ; i++) {
+      const now = await fetch(own.base + "/api/settings").then((r) => r.json()).catch(() => null);
+      if (now?.screen?.look === "framed") break;
+      assert.ok(i < 50, "the look was not saved");
+      await page.waitForTimeout(100);
+    }
+    await page.context().close();
+  } finally {
+    await own.stop();
+  }
+});
+
+test("only the photo is shown as it is, without the darkening for the texts", async () => {
+  const page = await dashboard();
+  const remote = remoteFor(page, pi.base);
+  const scrim = () => page.evaluate(() => getComputedStyle(document.getElementById("scrim")).opacity);
+  assert.equal(await scrim(), "1");
+  for (let i = 0; i < 3 && (await page.evaluate(() => document.getElementById("stage").dataset.view)) !== "photo"; i++) await remote.press("down");
+  await page.waitForTimeout(700);
+  assert.equal(await scrim(), "0");
+  await page.context().close();
 });
 
 // --- Wi-Fi for visitors ------------------------------------------------------------
