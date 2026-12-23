@@ -4,33 +4,14 @@
 // them, on PiDash's development mode with its sample photos and devices.
 //
 // Run with: make site-shots   (after "make build")
-const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { startPiDash, openPage, closeBrowser, remoteFor } = require("../web/e2e/harness.cjs");
+const { samplePhotos, sampleFilms, atHour, upcoming } = require("./site-samples.cjs");
 
 const OUT = path.join(__dirname, "..", "site", "img");
-// Pictures to show behind the clock: drawn for the purpose, see sample_photos.py.
-const PHOTOS = fs.mkdtempSync(path.join(os.tmpdir(), "pidash-samples-"));
-execFileSync("python3", [path.join(__dirname, "sample_photos.py"), PHOTOS], { stdio: "inherit" });
-
-// Films and folders for the Videos page: names with nothing in them, and
-// beside each film a picture under its name, which is its cover.
-const FILMS_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "pidash-films-"));
-const FILMS = path.join(FILMS_ROOT, "Videos"); // the page is headed by the folder's name
-fs.mkdirSync(FILMS);
-const SAMPLES = fs
-  .readdirSync(PHOTOS, { recursive: true })
-  .filter((f) => /\.jpe?g$/i.test(f))
-  .sort()
-  .map((f) => path.join(PHOTOS, f));
-[["Big Buck Bunny.mkv", 1.4], ["Elephants Dream.mkv", 0.9], ["Sintel.mkv", 2.1], ["Spring.mkv", 0.6], ["Tears of Steel.mkv", 3.2], ["The Daily Dweebs.mp4", 0.2]].forEach(([name, gb], i) => {
-  fs.closeSync(fs.openSync(path.join(FILMS, name), "w"));
-  fs.truncateSync(path.join(FILMS, name), Math.round(gb * 2 ** 30));
-  fs.copyFileSync(SAMPLES[(i * 5 + 2) % SAMPLES.length], path.join(FILMS, name.replace(/\.\w+$/, ".jpg")));
-});
-for (const folder of ["Concerts", "Holidays 2024"]) fs.mkdirSync(path.join(FILMS, folder));
+const PHOTOS = samplePhotos();
+const FILMS = sampleFilms(PHOTOS);
 
 const CONFIG = `
 clock_position = "bottom-left"
@@ -70,50 +51,103 @@ name = "Synology Photos"
 url = "http://nas.local:5000"
 `;
 
+// The pictures of the household's side: its cats, its calendar, the trams.
+const AT_HOME = `
+[hearth]
+url = "http://127.0.0.1:1"
+key = "hd_e2e0123456789abcdef"
+cats_stay = true
+
+[departures]
+stop = "Lake"
+`;
+
 async function shot(page, name) {
   await page.waitForTimeout(700); // let movement settle
   await page.screenshot({ path: path.join(OUT, name + ".jpg"), type: "jpeg", quality: 84 });
   console.log("wrote", name + ".jpg");
 }
 
+/** Starts PiDash with every album of the sample pictures, and opens the dashboard. */
+async function start(config, before = async () => {}) {
+  const pi = await startPiDash(config);
+  const folders = (await (await fetch(pi.base + "/api/photos/folders")).json()).folders;
+  await fetch(pi.base + "/api/photos/selection", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folders, recursive: true }) });
+
+  const page = await openPage(pi.base);
+  await before(page);
+  const remote = remoteFor(page, pi.base);
+  await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 30000 });
+  await page.waitForTimeout(2500);
+  // Flips through the photos until the one from that day is showing.
+  const showPhoto = async (date) => {
+    for (let i = 0; i < 40; i++) {
+      if ((await page.evaluate(() => document.getElementById("caption").textContent)).includes(date)) return;
+      await remote.press("right");
+      await page.waitForTimeout(2200); // the fade
+    }
+    throw new Error("no photo dated " + date);
+  };
+  const focusTile = async (label) => {
+    for (let i = 0; i < 24; i++) {
+      if ((await page.evaluate(() => document.querySelector(".tile.focused .tile-label")?.textContent)) === label) return;
+      await remote.press("right");
+    }
+    throw new Error("no tile " + label);
+  };
+  return { pi, page, remote, showPhoto, focusTile };
+}
+
+/** A morning at home: what is on, the next trams, a cat on the clock; and the cats' own page. */
+async function atHome() {
+  const { pi, page, remote, showPhoto, focusTile } = await start(AT_HOME + CONFIG, async (page) => {
+    await page.route("**/api/hearth", async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), upcoming: upcoming() } });
+    });
+    await page.reload();
+  });
+  await showPhoto("May 18, 2023");
+  // Until both cats are on the screen and have lain down.
+  await page.waitForFunction(() => [...document.querySelectorAll("#cats .tv-cat-box")].every((b) => b.getBoundingClientRect().left > 0), null, { timeout: 30000 });
+  await page.waitForTimeout(9000);
+  await shot(page, "morning");
+  await remote.press("select");
+  await focusTile("Haku & Milo");
+  await remote.press("select");
+  await page.waitForSelector("#hearth.open .hh-pet");
+  await page.waitForTimeout(3000); // the cats leave for their page
+  await shot(page, "hearth");
+  await pi.stop();
+}
+
+/** The app row, in the evening. */
+async function evening() {
+  const { pi, page, remote, showPhoto, focusTile } = await start(CONFIG);
+  await showPhoto("August 15, 2025");
+  await remote.press("select");
+  await focusTile("Netflix");
+  await shot(page, "apps");
+  await pi.stop();
+}
+
+/** Night mode: a dim clock and nothing else. */
+async function night() {
+  const { pi, page } = await start('night_start = "22:30"\nnight_end = "06:30"\n' + CONFIG);
+  await page.waitForFunction(() => document.getElementById("stage").classList.contains("night"), null, { timeout: 90000 });
+  await page.waitForTimeout(2000);
+  await shot(page, "night");
+  await pi.stop();
+}
+
 (async () => {
-  const pi = await startPiDash(CONFIG);
+  atHour(8);
+  const { pi, page, remote, showPhoto, focusTile } = await start(CONFIG);
   try {
-    // Use every album of the sample pictures.
-    const folders = (await (await fetch(pi.base + "/api/photos/folders")).json()).folders;
-    await fetch(pi.base + "/api/photos/selection", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folders, recursive: true }) });
-
-    const page = await openPage(pi.base);
-    const remote = remoteFor(page, pi.base);
-    await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 30000 });
-    await page.waitForTimeout(2500);
-    // Flips through the photos until the one from that day is showing.
-    const showPhoto = async (date) => {
-      for (let i = 0; i < 40; i++) {
-        if ((await page.evaluate(() => document.getElementById("caption").textContent)).includes(date)) return;
-        await remote.press("right");
-        await page.waitForTimeout(2200); // the fade
-      }
-      throw new Error("no photo dated " + date);
-    };
-    const focusTile = async (label) => {
-      for (let i = 0; i < 24; i++) {
-        if ((await page.evaluate(() => document.querySelector(".tile.focused .tile-label")?.textContent)) === label) return;
-        await remote.press("right");
-      }
-      throw new Error("no tile " + label);
-    };
-
     await remote.press("up"); // weather and the photo's caption too
     await showPhoto("August 14, 2025");
     await shot(page, "dashboard");
 
-    await showPhoto("August 15, 2025");
-    await remote.press("select"); // the app row
-    await focusTile("Netflix");
-    await shot(page, "apps");
-
-    await remote.press("back");
     await remote.press("weather");
     await page.waitForTimeout(600);
     await shot(page, "weather");
@@ -155,18 +189,20 @@ async function shot(page, name) {
     await shot(page, "videos");
     await remote.press("menu");
 
-    // The photo quiz: a question about the year, answered.
+    // The photo quiz: a question about the year, answered rightly.
     await remote.press("select");
     await focusTile("Photo quiz");
+    const asked = page.waitForResponse((r) => r.url().includes("/api/photos/quiz"));
     await remote.press("select");
     await page.waitForSelector("#quiz .qz-answer");
-    for (let i = 0; i < 9; i++) {
-      if (await page.evaluate(() => /year/.test(document.querySelector("#quiz .qz-question").textContent))) break;
+    const { questions } = await (await asked).json();
+    let at = 0;
+    for (; at < 9 && questions[at].kind !== "year"; at++) {
       await remote.press("1");
       await remote.press("select");
     }
     await page.waitForFunction(() => document.querySelector("#quiz .qz-picture img").complete);
-    await remote.press("down");
+    for (let i = 0; i < questions[at].right; i++) await remote.press("down");
     await remote.press("select");
     await shot(page, "quiz");
     await page.context().close();
@@ -197,11 +233,18 @@ async function shot(page, name) {
     await tv.press("select"); // the first field: the on-screen keyboard
     await settings.waitForTimeout(500);
     await shot(settings, "keyboard");
+
+    await atHome();
+    for (const [hour, take] of [[20, evening], [23, night]]) {
+      await closeBrowser(); // the next one takes up the new hour
+      atHour(hour);
+      await take();
+    }
   } finally {
     await closeBrowser();
     await pi.stop();
     fs.rmSync(PHOTOS, { recursive: true, force: true });
-    fs.rmSync(FILMS_ROOT, { recursive: true, force: true });
+    fs.rmSync(path.dirname(FILMS), { recursive: true, force: true });
   }
 })().catch((e) => {
   console.error(e);

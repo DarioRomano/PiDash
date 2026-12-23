@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PiDash: the settings</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0d12; }
+      img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    </style>
+  </head>
+  <body>
+    <!-- The settings need a Pi to set: in the demo they are a picture. Any button leads back. -->
+    <img src="../img/keyboard.jpg" alt="The settings on the TV, with their on-screen keyboard" />
+    <script>
+      addEventListener("message", (e) => {
+        if (e.origin === location.origin && e.data?.pidashButton) location.replace("index.html");
+      });
+    </script>
+  </body>
+</html>
