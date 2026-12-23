@@ -32,10 +32,14 @@ func TestStatusReport(t *testing.T) {
 
 	ring := logring.New(10)
 	log := slog.New(ring.Handler(slog.NewTextHandler(io.Discard, nil)))
+	set := tv.New(tv.Options{TV: &fakeTV{}, Off: &tv.Clock{Hour: 23, Minute: 30}, Log: log})
+	for _, minute := range []int{29, 30, 31} {
+		set.Step(context.Background(), time.Date(2026, 11, 13, 23, minute, 0, 0, time.UTC))
+	}
 	var static fs.FS = fstest.MapFS{"index.html": {Data: []byte("<html>dash</html>")}}
 	s := New(cfg, log, static, Deps{
 		Kiosk: kiosk.New("", true, log), Apps: apps.NewManager(cfg.Apps, &apps.Mock{}, log),
-		Input: input.NewService(false, log), TV: tv.New(tv.Options{TV: &fakeTV{}, Log: log}),
+		Input: input.NewService(false, log), TV: set,
 		Version: "v9.9.9", Notices: []string{"Port 8080 was taken"},
 		Remote: &input.Remote{}, Problems: ring,
 		NewRunner: func(publish func(providers.Entry)) *providers.Runner { return providers.NewRunner(log, publish) },
@@ -59,6 +63,9 @@ func TestStatusReport(t *testing.T) {
 	}
 	if rep.TV == nil || rep.Remote == nil || rep.Remote.Devices == nil || rep.Remote.Last != nil {
 		t.Errorf("tv = %+v, remote = %+v", rep.TV, rep.Remote)
+	}
+	if rep.TV != nil && (len(rep.TV.History) != 1 || rep.TV.History[0].What != tv.DidOff) {
+		t.Errorf("what the schedule decided = %+v", rep.TV.History)
 	}
 	if rep.Apps.Count != 1 {
 		t.Errorf("apps = %+v", rep.Apps)

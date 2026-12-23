@@ -70,6 +70,15 @@ own remote may go straight to Netflix without a word to the Pi. Once a button
 reaches PiDash, the TV goes off after five quiet minutes. If nothing tells
 within six hours, the TV stays on that night.
 
+**Why did the TV stay on, or go off?** The
+[status page](Performance-and-status#status-page) lists the schedule's last
+decisions under **TV schedule**, each with its day, time and reason: switched
+on, left alone because it was on already, switched off, not switched off yet
+because an app is running, because the TV shows something else, because it is
+not known what it shows or because a button was just pressed, and given up for
+that night. If you switch the TV from the phone while the switch-off is
+waiting, that ends the wait and is listed too.
+
 **What switches the TV on, and what does not.** The TV is switched on by the
 schedule above, by **TV on** or **Show on TV** on the phone remote, and by a
 [game controller being switched on](#game-controller). The dashboard starting
