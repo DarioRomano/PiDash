@@ -55,6 +55,8 @@
   box-shadow: none;
   transform: none;
 }
+/* Plain tiles (Settings, Performance) have nothing left to leave out here. */
+#stage[data-tinted] .tile.focused { background: none; }
 #stage[data-tinted] :is(.tile-glow, .tile-num) { display: none; }
 #stage[data-tinted] .tile-art {
   grid-area: 1 / 1 / 2 / 3;

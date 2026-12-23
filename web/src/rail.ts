@@ -30,6 +30,8 @@ export class Rail {
   private preferred = "";
   /** Tile width + gap, in design pixels; the look of the dashboard decides. */
   pitch = 284;
+  /** Room kept clear after the last tile, for a row that runs up to the edge of the screen. */
+  endRoom = 0;
   private announced: string | null = null;
 
   /** Called when another tile becomes the selected one; null when the rail closes. */
@@ -324,7 +326,7 @@ export class Rail {
 
     if (!scroll) return;
     // Keep the focused tile on screen when there are more tiles than fit.
-    const avail = this.root.clientWidth || VIEW_WIDTH;
+    const avail = (this.root.clientWidth || VIEW_WIDTH) - this.endRoom;
     const total = this.items.length * this.pitch;
     let offset = 0;
     if (total > avail) {

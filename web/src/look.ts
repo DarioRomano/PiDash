@@ -38,12 +38,16 @@ export class Look {
     return this.placed ? SMALL_PITCH : FULL_PITCH;
   }
 
+  /** Room along the edges, in design pixels, where this look sets it. */
+  margin = 0;
+
   set(look: string, safeArea: number) {
     this.now = LOOKS.find((l) => l === look) ?? "full";
     this.stage.dataset.look = this.now;
     this.stage.toggleAttribute("data-tinted", this.placed);
+    this.margin = 0;
     if (!this.placed) return;
-    const margin = Math.max(MARGIN, Math.round(SCREEN.w * safeArea));
+    const margin = this.margin = Math.max(MARGIN, Math.round(SCREEN.w * safeArea));
     // As large as fits beside the column and above the strip.
     const scale = Math.min(
       (SCREEN.w - 2 * margin - COLUMN - COLUMN_GAP) / SCREEN.w,

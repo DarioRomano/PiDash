@@ -957,7 +957,7 @@ test("on one line, all of it stands along the bottom edge, and the app row just 
       for (const tile of row) assert.ok(tile.b <= b.t, `${when}: the app row is above ${b.id}`);
     }
   };
-  for (const more of ["", 'clock_style = "analog"\nlanguage = "fr"\n', 'clock_position = "top-right"\nclock_24h = false\n']) {
+  for (const more of ["", 'clock_style = "analog"\nlanguage = "fr"\n', 'clock_position = "top-right"\nclock_24h = false\ntiles = "plain"\n']) {
     const own = await startPiDash('look = "line"\ncaption = "on"\npixel_shift = 0\n' + more + APPS + '\n[hearth]\nurl = "http://127.0.0.1:1"\nkey = "hd_e2e0123456789abcdef"\n[departures]\nstop = "Lake"\n');
     try {
       const page = await openPage(own.base);
@@ -982,6 +982,13 @@ test("on one line, all of it stands along the bottom edge, and the app row just 
       look(open, "app row");
       assert.ok(open.row.length > 0);
       assert.deepEqual(open.line, closed.line, "the line stays where it is");
+      // The last tile stops short of the edge, which some TVs cut off; and a
+      // chosen tile has no box of its own, plain tiles or not.
+      for (let i = 0; i < open.row.length; i++) await remote.press("right");
+      await page.waitForTimeout(500);
+      const last = (await boxes(page)).row.at(-1);
+      assert.ok(last.r <= 1920 - 50, `the last tile ends at ${last.r}`);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".tile.focused")).backgroundColor), "rgba(0, 0, 0, 0)");
       await remote.press("back");
       await remote.press("down");
       await page.waitForTimeout(500);

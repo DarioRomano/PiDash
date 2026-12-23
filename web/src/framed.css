@@ -139,6 +139,7 @@
   /* Tiles that move on to the left end before the clock; the ring of the first one stays whole. */
   clip-path: inset(-60px 0 -20px -12px);
 }
+
 /* --- What can be done with the photo: beside the clock too --- */
 
 #stage[data-look="framed"] #photo-bar {
@@ -149,6 +150,7 @@
   flex-direction: row-reverse;
   gap: 30px;
 }
+
 /* --- What plays: at the end of the strip --- */
 
 #stage[data-look="framed"] #playing {
