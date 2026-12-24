@@ -172,10 +172,11 @@ const FIRST = ["first-light.jpg", "morning-mist.jpg", "ridges.jpg", "blue-hour.j
     for (const name of ["shim.js", "settings.html"]) fs.copyFileSync(path.join(HERE, name), path.join(OUT, name));
 
     // The two cats, for the page around the demo: Haku asleep (two pictures side by side, he breathes) and Milo sitting.
-    const { drawCat, W, H } = await import("../web/src/pixelcats.ts");
+    const { drawCat, W, H } = await import("../web/src/inkcats.ts");
     for (const [name, frames] of [["haku", [drawCat("haku", "sleep", 0, "bell"), drawCat("haku", "sleep", 1, "bell")]], ["milo", [drawCat("milo", "sit", 0, "bowtie")]]]) {
-      const input = Buffer.concat(frames.map((f) => Buffer.from(f.buffer)));
-      execFileSync("python3", ["-c", "import sys; from PIL import Image; out, w, h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); d = sys.stdin.buffer.read(); n = len(d) // (w * h * 4); s = Image.new('RGBA', (w * n, h)); [s.paste(Image.frombytes('RGBA', (w, h), d[i * w * h * 4 : (i + 1) * w * h * 4]), (i * w, 0)) for i in range(n)]; s.save(out)", path.join(OUT, "..", "img", name + ".png"), String(W), String(H)], { input });
+      // Each picture keeps its own ids, now that they share a file.
+      const side = frames.map((svg, i) => svg.replace("<svg ", `<svg x="${i * W}" `).replace(/(id="|url\(#)/g, `$1f${i}`));
+      fs.writeFileSync(path.join(OUT, "..", "img", name + ".svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${frames.length * W} ${H}" width="${frames.length * W}" height="${H}">${side.join("")}</svg>\n`);
     }
     console.log("wrote", OUT);
   } finally {

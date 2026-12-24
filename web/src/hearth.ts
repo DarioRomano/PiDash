@@ -3,7 +3,7 @@
 // and the cats themselves, Haku and Milo, who wander across the dashboard
 // now and then. Haku is chill and steals Milo's food; Milo zooms about.
 // When the household finishes a quest, they parade across with the news.
-import { drawCat, FRAMES, H, OUTFITS, W, type CatName, type Outfit, type Pose } from "./pixelcats";
+import { drawCat, FRAMES, H, OUTFITS, W, type CatName, type Outfit, type Pose } from "./inkcats";
 import { t } from "./i18n";
 import { play } from "./sfx";
 import type { Action } from "./types";
@@ -50,11 +50,7 @@ function frameUrl(name: CatName, pose: Pose, frame: number, outfit: Outfit | nul
   const key = `${name}-${pose}-${frame}-${outfit ?? ""}`;
   let url = frames.get(key);
   if (!url) {
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    c.getContext("2d")!.putImageData(new ImageData(drawCat(name, pose, frame, outfit) as Uint8ClampedArray<ArrayBuffer>, W, H), 0, 0);
-    url = c.toDataURL();
+    url = `data:image/svg+xml,${encodeURIComponent(drawCat(name, pose, frame, outfit))}`;
     frames.set(key, url);
   }
   return url;
@@ -112,7 +108,7 @@ const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 // settle only on top of something or right next to it. If something new
 // appears where a cat is, the cats slip away until the next scene.
 
-const SCALE = 3;
+const SCALE = 0.5; // the cats' pictures are 384 wide; on the TV they are half that
 const PAD = 10; // room kept clear around every piece of information, px
 const STEP = 16; // how finely spots along a surface are tried, px
 const MAX_NEWS = 8; // pieces of news kept while nobody can see them
@@ -965,8 +961,8 @@ export class HearthPage {
       const card = el("div", "hh-pet");
       const img = document.createElement("img");
       img.className = "hh-portrait";
-      img.width = W * 3;
-      img.height = H * 3;
+      img.width = W * SCALE;
+      img.height = H * SCALE;
       img.alt = "";
       img.src = frameUrl(name, p.mood === "asleep" ? "sleep" : name === "haku" ? "loaf" : "sit", 0, outfitOf(g.wardrobe, name));
       const text = el("div", "hh-pet-text");
