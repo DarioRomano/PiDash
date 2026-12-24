@@ -1281,7 +1281,7 @@ kbd {
 .hh-house { font-size: 30px; color: var(--fg-dim); }
 .hh-pets { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
 .hh-pet { display: flex; align-items: center; gap: 26px; padding: 20px 26px; border-radius: 24px; background: rgba(255, 255, 255, 0.06); }
-.hh-portrait { flex: none; image-rendering: pixelated; background: rgba(255, 255, 255, 0.05); border-radius: 18px; }
+.hh-portrait { flex: none; background: rgba(255, 255, 255, 0.05); border-radius: 18px; }
 .hh-pet-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .hh-name { font-size: 40px; font-weight: 700; }
 .hh-line { font-size: 26px; line-height: 1.35; margin: 0; }
@@ -1318,7 +1318,7 @@ kbd {
 /* Placed by hearth.ts, which keeps the cats off everything on the screen. */
 .tv-cat-box { position: absolute; left: 0; top: 0; transition: opacity 0.4s; }
 .tv-cat-box.away, #cats.shy .tv-cat-box { opacity: 0 !important; }
-.tv-cat { display: block; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+.tv-cat { display: block; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
 .tv-bubble {
   position: absolute; bottom: 100%; left: 50%; translate: -50% -6px; white-space: nowrap; opacity: 0;
   background: #fff; color: #222; font-size: 26px; font-weight: 700; padding: 6px 16px; border-radius: 16px; transition: opacity 0.2s;
