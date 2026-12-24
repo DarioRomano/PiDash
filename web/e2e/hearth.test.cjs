@@ -216,10 +216,10 @@ test("starting the dashboard does not draw every picture of the cats", async () 
   let most = -1;
   for (const script of result.filter((s) => /\.js$/.test(s.url))) {
     const scriptSource = await (await fetch(script.url)).text();
-    // The function that draws one picture is the one that makes the array of its pixels.
+    // The function that draws one picture is the one that puts the bold line round the whole cat.
     for (const f of script.functions) {
       const { startOffset, endOffset, count } = f.ranges[0];
-      if (f.functionName && /new Uint8ClampedArray\(/.test(scriptSource.slice(startOffset, endOffset))) most = Math.max(most, count);
+      if (f.functionName && /stroke-width="9"/.test(scriptSource.slice(startOffset, endOffset))) most = Math.max(most, count);
     }
   }
   assert.ok(most >= 0, "the function that draws a cat was found");
