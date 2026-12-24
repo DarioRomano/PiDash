@@ -10,7 +10,7 @@
 // Haku: ginger and white, big and soft. A ginger cap that ends just under his
 // eyes, split by a white blaze that widens into a white face; white bib, belly
 // and legs, ginger back, thighs and tail; amber eyes, a pale pink nose.
-// Milo: slim and upright, a silver tabby. Broken dark bars down his sides,
+// Milo: slender and upright, a silver tabby. Broken dark bars down his sides,
 // bars on his legs, necklaces across a pale chest, a ringed tail with a black
 // tip; lines on his forehead and from his eyes, big ears, yellow-green eyes
 // with dark rims, a brick-red nose.
@@ -212,67 +212,58 @@ const ginger = (x: number, y: number, lean = 0.4) => {
 // e/E ear, n/N nose, k rim of the eye, y/Y iris, p pupil, m mouth.
 const FACES: Record<CatName, { rows: string[]; eyes: number }> = {
   haku: {
-    eyes: 14,
+    eyes: 12,
     rows: [
-      '...ll..........',
-      '..lfff.........',
-      '..lfeff........',
-      '..feeeff.......',
-      '..feeeeff......',
-      '..feEEeeff.....',
-      '..fwEEEeff.llll',
-      '..fweEEefflfflf',
-      '..fwweEfffdffdf',
-      '..ffwwffffdffdw',
-      '.lffffffdffdfdw',
-      '.lfffffffdffffw',
-      '.lfffkkkkffffww',
-      'lfdfkyppYkfffww',
-      'lffkyyppyykfwww',
-      'lfdkyyppyykfwww',
-      'wfffkyppykfwwww',
-      'wwfffkkkkfwwwww',
-      'wwwwwwwwwwwwwww',
-      'wwwwwwwwwwwwwnn',
-      'vwwwwwwwwwwwwNn',
-      '.vwwwwwwwwwmwwm',
-      '.vwwwwwwwwwwmmw',
-      '..vwwwwwwwwwwww',
-      '...vvwwwwwwwwww',
-      '.....vvvwwwwwww',
-      '........vvvvvvv',
+      '..ll.........',
+      '.lfff........',
+      '.lfeff.......',
+      '.feeeff......',
+      '.feEEeff.....',
+      '.fwEEeff.llll',
+      '.fwwEefflfflf',
+      '.ffwefffdffdf',
+      '.lffffffdffdw',
+      '.lffffffffdfw',
+      'lfffkkkkfffww',
+      'lfdkyppYkffww',
+      'lffkyppykffww',
+      'lfdkyppykfwww',
+      'wfffkkkkfwwww',
+      'wwffffffwwwww',
+      'wwwwwwwwwwwnn',
+      'vwwwwwwwwwwNn',
+      '.vwwwwwwwmwwm',
+      '.vwwwwwwwwmmw',
+      '..vwwwwwwwwww',
+      '...vvwwwwwwww',
+      '......vvvvvvv',
     ],
   },
   milo: {
-    eyes: 14,
+    eyes: 12,
     rows: [
-      '..ll..........',
-      '.lfff.........',
-      '.lfeff........',
-      '.feeeff.......',
-      '.feEEeff......',
-      '.feEEEeff.....',
-      '.fweEEeeff....',
-      '.fweEEEeffllld',
-      '..fwwEEeflfdfd',
-      '..ffwweffdfdfd',
-      '..ffffffldfdfd',
-      '..lffflfldffdf',
-      '..lfffllffdffd',
-      '.lfflkkkkllfff',
-      '.ddlkyppYklwfs',
-      '.ffkyyppyykwfs',
-      '.fdkyyppyykwfs',
-      '.lffkyppykwwss',
-      '.dfddkkkkwwwss',
-      '..dfffffwwwwss',
-      '..lffffwwwwwnn',
-      '..dddffwwwwwNn',
-      '...ffwwwwwmwwm',
-      '...sffwwwwwmmw',
-      '....sffwwwwwww',
-      '.....ssfwwwwww',
-      '.......svvvvvv',
+      '.ll.........',
+      'lfff........',
+      'lfeff.......',
+      'feeeff......',
+      'feEEeff.....',
+      'fweEEeff....',
+      'fwwEEeffllld',
+      '.fwwEefffdfd',
+      '.ffweffdfdfd',
+      '.fffffldfdlf',
+      '.lflkkkkllff',
+      '.ddkyppYkwfs',
+      '.ffkyppykwfs',
+      '.fdkyppykwfs',
+      '.lffkkkkwwss',
+      '.dfdddfwwwss',
+      '..lffwwwwwnn',
+      '..ddfwwwwwNn',
+      '..ffwwwwmwwm',
+      '...sfwwwwmmw',
+      '....sfwwwwww',
+      '......svvvvv',
     ],
   },
 };
@@ -291,7 +282,7 @@ function head(g: Sprite, name: CatName, cx: number, cy: number, eyes: Eyes = 'op
   const top = cy - eyeRow, half = rows[0].length;
   const covered = (x: number, y: number) => { const r = rows[y - top], k = x < cx ? x - cx + half : cx + half - 1 - x; return !!r && k >= 0 && k < half && r[k] !== '.'; };
   // a shadow under the chin, where the head hides the body
-  for (let y = top + 12; y <= top + rows.length; y++) for (let x = cx - half - 1; x <= cx + half; x++) {
+  for (let y = top + 10; y <= top + rows.length; y++) for (let x = cx - half - 1; x <= cx + half; x++) {
     if (!covered(x, y) && (covered(x, y - 1) || covered(x - 1, y) || covered(x + 1, y)) && [FUR, STRIPE, WHITE].includes(g.get(x, y))) g.tone[y * W + x] = LINE;
   }
   rows.forEach((row, r) => [...row].forEach((ch, i) => {
@@ -307,8 +298,8 @@ function head(g: Sprite, name: CatName, cx: number, cy: number, eyes: Eyes = 'op
   const outer = half - rows[eyeRow].indexOf('k'); // how far out the eye begins
   for (const right of [false, true]) {
     const at = (d: number) => (right ? cx - 1 + outer - d : cx - outer + d); // d = 0 at the outer corner
-    if (eyes === 'open') { g.set(right ? cx + outer - 5 : cx - outer + 3, cy - 1, GLINT); continue; }
-    const dip = eyes === 'happy' ? [2, 1, 0, 0, 0, 0, 1, 2] : [0, 1, 2, 2, 2, 2, 1, 0];
+    if (eyes === 'open') { g.set(right ? cx + outer - 4 : cx - outer + 2, cy - 1, GLINT); continue; }
+    const dip = eyes === 'happy' ? [1, 0, -1, -1, 0, 1] : [0, 1, 1, 1, 1, 0];
     dip.forEach((dy, d) => g.set(at(d), cy + dy, RIM));
   }
   const nose = rows.findIndex((r) => r.endsWith('nn'));
@@ -343,14 +334,14 @@ function walking(g: Sprite, name: CatName, f: number, running: boolean, bongo: b
 
   const hind = (x: number, [dx, lift]: Step, far: boolean) => {
     const px = x + dx, py = FLOOR - lift - 1.4, hy = y0 + 2;
-    const w = haku ? 1 : 0.8;
+    const w = haku ? 1 : 0.9;
     const hock: Pt = [px - 3.5 + (dx < 0 ? -0.5 : 0), py - 7];
     const leg = union(limb([x, hy, 7 * w], [x + 2 + dx * 0.35, hy + 9, 4.4 * w], [hock[0], hock[1], 2.5 * w], [px - 1, py - 0.6, 2.2 * w]), oval(px + 0.5, py, 3.7 * w, 2.1));
     g.part(leg, haku ? (lx, ly) => (ly > y0 + 10 - (lx - x) * 0.5 ? WHITE : FUR) : rings(Math.round(y0 + 5), FLOOR - 5, 6), { far, from: far ? 0 : y0 + 3 });
   };
   const fore = (x: number, [dx, lift]: Step, far: boolean) => {
     const px = x + dx, py = FLOOR - lift - 1.4, sy = y0 + 4;
-    const w = haku ? 1 : 0.82;
+    const w = haku ? 1 : 0.92;
     const leg = union(limb([x, sy, 5 * w], [x + dx * 0.4 - (lift ? 1 : 0), sy + 9, 3.3 * w], [px - 0.5 - (lift ? 1 : 0), py - 3, 2.5 * w], [px, py - 0.6, 2.3 * w]), oval(px + 0.8, py, 3.5 * w, 2.1));
     g.part(leg, haku ? plain(WHITE) : rings(Math.round(y0 + 6), FLOOR - 5, 6), { far, from: far ? 0 : y0 + (haku ? 3 : 2) });
   };
@@ -364,14 +355,14 @@ function walking(g: Sprite, name: CatName, f: number, running: boolean, bongo: b
     g.part(blob([18 - s, y0 - 4], [28, y0 - 10], [44, y0 - 9.5], [58, y0 - 11], [68 + s, y0 - 7], [69 + s, y0 + 4], [60, y0 + 11], [44, y0 + 12], [28, y0 + 10], [18 - s, y0 + 5]),
       (x, y) => (y > y0 + 6 + Math.sin(x / 5) || x > 61 - (y - y0) * 0.5 ? WHITE : ginger(x, y)), { seam: false, depth: 4 });
   } else {
-    g.part(blob([18 - s, y0 - 4], [27, y0 - 8.5], [42, y0 - 7], [56, y0 - 9.5], [66 + s, y0 - 9], [67 + s, y0 + 1], [59, y0 + 8.5], [44, y0 + 6.5], [32, y0 + 5], [19 - s, y0 + 4]),
-      (x, y) => (x > 63 ? FUR : bars(y0 - 9, y0 + 9)(x, y)), { seam: false });
+    g.part(blob([18 - s, y0 - 4], [27, y0 - 9.5], [42, y0 - 8.5], [56, y0 - 10], [67 + s, y0 - 9], [68 + s, y0 + 2], [60, y0 + 10], [44, y0 + 9], [31, y0 + 7.5], [18 - s, y0 + 5]),
+      (x, y) => (x > 63 ? FUR : bars(y0 - 10, y0 + 11)(x, y)), { seam: false });
     // a long neck, head held high
-    g.part(limb([60, y0 - 3, 6.5], [66, y0 - 10, 6]), (x, y) => ((x + y * 0.4) % 6 < 1.6 && x < 66 ? STRIPE : x > 67 ? WHITE : FUR), { seam: false });
+    g.part(limb([60, y0 - 3, 7.5], [66, y0 - 9, 7]), (x, y) => ((x + y * 0.4) % 6 < 1.6 && x < 66 ? STRIPE : x > 67 ? WHITE : FUR), { seam: false });
   }
   hind(hx, step(cycle, 0), false);
   fore(fx, step(foreCycle, 1), false);
-  head(g, name, 72, y0 - (haku ? 12 : 17) + (running ? 3 : 0), bongo ? 'happy' : 'open');
+  head(g, name, 71, y0 - (haku ? 11 : 15) + (running ? 3 : 0), bongo ? 'happy' : 'open');
   if (bongo) {
     const up = f % 2 === 0;
     hand(g, 26, y0 - 15 + (up ? -4 : 1));
@@ -410,24 +401,24 @@ function sitting(g: Sprite, name: CatName) {
     g.part(blob([36, 24], [34, 33], [36, 44], [39, 54], [47, 57], [55, 54], [58, 44], [60, 33], [58, 24]), plain(WHITE), { seam: false, depth: 4 });
     for (let y = 48; y < 64; y++) for (let x = cx - 9; x < cx + 9; x++) g.set(x, y, WHITE, SHADE); // between his legs
     for (const s of [-1, 1]) g.part(union(limb([cx + s * 5.5, 42, 4], [cx + s * 5, 52, 3.4], [cx + s * 5, 60, 3.2]), oval(cx + s * 5.4, 61.2, 4.4, 2.4)), plain(WHITE), { depth: 1, from: 46 });
-    head(g, name, cx, 17);
+    head(g, name, cx, 18);
   } else {
-    g.part(blob([39, 24], [35, 36], [32, 48], [30, 57], [34, 63.4], [60, 63.4], [64, 57], [62, 48], [59, 36], [55, 24]), (x, y) => bars(20, 80, x < cx ? -0.9 : 0.9)(x, y));
+    g.part(blob([38, 24], [34, 36], [31, 48], [29, 57], [33, 63.4], [61, 63.4], [65, 57], [63, 48], [60, 36], [56, 24]), (x, y) => bars(20, 80, x < cx ? -0.9 : 0.9)(x, y));
     for (const s of [-1, 1]) {
-      g.part(oval(cx + s * 11, 55, 6, 7.8), thigh(s * 0.9));
-      g.part(oval(cx + s * 11.5, 61.8, 4.2, 1.8), plain(FUR));
+      g.part(oval(cx + s * 12, 55, 6.4, 8), thigh(s * 0.9));
+      g.part(oval(cx + s * 12.5, 61.8, 4.2, 1.8), plain(FUR));
     }
     // the pale chest, with a necklace or two
-    g.part(blob([39, 24], [38, 33], [40, 44], [42, 52], [47, 55], [52, 52], [54, 44], [56, 33], [55, 24]), (x, y) => {
+    g.part(blob([38, 24], [37, 33], [39, 44], [42, 52], [47, 55], [52, 52], [55, 44], [57, 33], [56, 24]), (x, y) => {
       const d = Math.abs(x + 0.5 - cx), sag = y + d * 0.55;
       return (sag >= 36 && sag < 38 && d > 2.5) || (sag >= 43 && sag < 45 && d > 3.5) ? STRIPE : d > 8.5 - (y - 30) * 0.12 ? FUR : WHITE;
     }, { seam: false, depth: 4 });
     for (let y = 50; y < 64; y++) for (let x = cx - 7; x < cx + 7; x++) g.set(x, y, FUR, SHADE); // between his legs
-    for (const s of [-1, 1]) g.part(union(limb([cx + s * 5, 44, 3.4], [cx + s * 4.6, 53, 3], [cx + s * 4.4, 60, 2.8]), oval(cx + s * 4.6, 61.3, 3.9, 2.2)), rings(50, 58), { depth: 1, from: 48 });
+    for (const s of [-1, 1]) g.part(union(limb([cx + s * 5.2, 44, 3.7], [cx + s * 4.8, 53, 3.3], [cx + s * 4.7, 60, 3]), oval(cx + s * 4.9, 61.3, 4.1, 2.2)), rings(50, 58), { depth: 1, from: 48 });
     // his tail, wrapped neatly to the side
     const tail: [number, number, number][] = [[62, 60, 2.2], [70, 61, 2.2], [76, 57, 2.1], [77, 51, 1.8]];
     g.part(limb(...curve(tail)), (x, y) => (y < 54 || x % 6 < 2 ? STRIPE : FUR));
-    head(g, name, cx, 17);
+    head(g, name, cx, 18);
   }
 }
 
@@ -442,12 +433,12 @@ function eating(g: Sprite, name: CatName, f: number) {
   } else {
     const tail: [number, number, number][] = [[22, 58, 2], [13, 61, 2.2], [6, 58, 2.1], [4, 51, 1.8]];
     g.part(limb(...curve(tail)), (x, y) => (y < 54 || x % 6 < 2 ? STRIPE : FUR));
-    g.part(blob([18, 55], [20, 42], [29, 35], [42, 34], [54, 38], [57, 48], [53, 59], [40, 63.4], [24, 63.4]), (x, y) => bars(33, 74)(x, y), { seam: false, depth: 4 });
+    g.part(blob([17, 55], [19, 42], [28, 34], [42, 33], [54, 37], [57, 48], [53, 59], [40, 63.4], [24, 63.4]), (x, y) => bars(33, 74)(x, y), { seam: false, depth: 4 });
     g.part(blob([22, 57], [25, 49], [33, 48], [38, 55], [36, 63.4], [24, 63.4]), thigh(-0.6));
     g.part(oval(36, 61.6, 5.6, 2), plain(FUR));
     g.part(union(limb([51, 48, 3.4], [51, 60, 2.6]), oval(52, 61.4, 3.8, 2.1)), rings(50, 59), { depth: 1 });
   }
-  head(g, name, 66, 43 + (f % 2), 'closed');
+  head(g, name, 66, 45 + (f % 2), 'closed');
 }
 
 /** Milo's bowl, in front of whoever is eating from it, scarf and all. */
@@ -465,13 +456,13 @@ function loafing(g: Sprite, name: CatName) {
     g.part(blob([18, 57], [22, 49], [32, 47], [40, 53], [41, 63.4], [20, 63.4]), (x, y) => (y > 57 - (x - 30) * 0.3 ? WHITE : FUR)); // the thigh
     g.part(oval(44, 61.2, 6, 2.2), plain(WHITE));
     g.part(oval(66, 61, 8, 2.6), plain(WHITE)); // paws folded under his bib
-    head(g, name, 65, 40, 'closed');
+    head(g, name, 65, 42, 'closed');
   } else {
-    g.part(blob([11, 57], [15, 46], [28, 40], [46, 39.5], [62, 40], [71, 47], [74, 57], [69, 63.4], [40, 63.4], [15, 63.4]), bars(38, 72), { seam: false, depth: 4 });
+    g.part(blob([10, 57], [14, 45], [28, 38], [46, 37.5], [62, 39], [71, 47], [74, 57], [69, 63.4], [40, 63.4], [15, 63.4]), bars(36, 72), { seam: false, depth: 4 });
     g.part(blob([19, 58], [23, 51], [32, 49.5], [39, 55], [40, 63.4], [20, 63.4]), thigh(-0.6));
     g.part(limb(...curve([[14, 60, 2.2], [26, 62, 2], [40, 62, 2], [48, 60.5, 1.8]])), (x) => (x > 42 || x % 6 < 2 ? STRIPE : FUR));
     g.part(oval(65, 61.4, 7, 2.3), (x) => (x < 63 && x % 4 < 2 ? STRIPE : FUR));
-    head(g, name, 65, 41, 'closed');
+    head(g, name, 65, 43, 'closed');
   }
 }
 
@@ -481,13 +472,13 @@ function sleeping(g: Sprite, name: CatName, f: number) {
     g.part(blob([9, 54], [16, 43 - up], [32, 37 - up], [50, 37 - up], [68, 42 - up], [79, 52], [78, 62], [60, 63.4], [30, 63.4], [12, 62]),
       (x, y) => (y > 58 && x > 40 ? WHITE : ginger(x, y)), { depth: 4 });
     g.part(blob([13, 56], [19, 47 - up], [31, 45 - up], [41, 52], [42, 63.4], [16, 63.4]), (x, y) => (y > 58 - (x - 32) * 0.3 ? WHITE : FUR));
-    head(g, name, 65, 48, 'closed');
+    head(g, name, 65, 50, 'closed');
     g.part(limb(...curve([[11, 58, 3], [20, 61, 3], [36, 61, 3], [50, 60, 2.6]])), plain(FUR));
     g.part(oval(57, 61.4, 5, 2.2), plain(WHITE));
   } else {
-    g.part(blob([11, 55], [18, 45 - up], [32, 40 - up], [50, 40 - up], [67, 44 - up], [76, 53], [75, 62], [60, 63.4], [30, 63.4], [13, 62]), bars(38 - up, 74), { depth: 4 });
+    g.part(blob([11, 55], [17, 44 - up], [32, 38.5 - up], [50, 38.5 - up], [67, 43 - up], [76, 53], [75, 62], [60, 63.4], [30, 63.4], [13, 62]), bars(37 - up, 74), { depth: 4 });
     g.part(blob([15, 57], [21, 49 - up], [31, 47.5 - up], [40, 54], [41, 63.4], [17, 63.4]), thigh(-0.6));
-    head(g, name, 64, 48, 'closed');
+    head(g, name, 64, 50, 'closed');
     g.part(limb(...curve([[13, 59, 2.2], [22, 62, 2.2], [38, 62, 2.2], [52, 61, 2]])), (x) => (x > 45 || x % 6 < 2 ? STRIPE : FUR));
     g.part(oval(58, 61.8, 4.4, 1.9), plain(FUR));
   }
@@ -498,8 +489,8 @@ function sleeping(g: Sprite, name: CatName, f: number) {
 /** Puts an outfit on, around the head drawn last. */
 function dress(g: Sprite, name: CatName, outfit: Outfit) {
   const { x: cx, y: cy } = g.head;
-  const chin = cy + 12, brow = cy - 9;
-  const wide = name === 'haku' ? 11 : 9;
+  const chin = cy + 10, brow = cy - 8;
+  const wide = name === 'haku' ? 10 : 8;
   // a band round the neck that follows the chin
   const band = (rows: number, mat: (x: number, y: number) => number) => {
     for (let x = cx - wide; x < cx + wide; x++) {
@@ -532,23 +523,23 @@ function dress(g: Sprite, name: CatName, outfit: Outfit) {
       break;
     case 'flowers':
       for (let i = -9; i <= 8; i++) g.set(cx + i, brow - 1 + Math.round((i / 9) ** 2 * 2), ACC3);
-      for (const [fx, fy] of [[-9, 1], [-5, -1], [-1, -2], [4, -1], [8, 1]]) {
+      for (const [fx, fy] of [[-8, 1], [-5, -1], [-1, -2], [4, -1], [7, 1]]) {
         const x = cx + fx, y = brow + fy;
         g.rect(x - 1, y - 2, x + 1, y + 2, ACC1); g.rect(x - 2, y - 1, x + 2, y + 1, ACC1);
         g.set(x, y, ACC2); g.set(x - 1, y, ACC2); g.set(x, y - 1, ACC2); g.set(x + 1, y, ACC2); g.set(x, y + 1, ACC2);
       }
       break;
     case 'beret':
-      g.fill(oval(cx - 2, brow - 2, 11, 4.2), ACC1);
+      g.fill(oval(cx - 2, brow - 2, 9.6, 3.9), ACC1);
       g.fill(oval(cx - 5, brow - 3.5, 5, 1.4), ACC2);
-      g.rect(cx - 9, brow + 1, cx + 6, brow + 2, ACC3);
+      g.rect(cx - 8, brow + 1, cx + 5, brow + 1, ACC3);
       g.rect(cx - 2, brow - 8, cx - 1, brow - 6, ACC1);
       break;
     case 'glasses':
       for (const s of [0, 1]) {
-        const x0 = s ? cx + 3 : cx - 13, x1 = x0 + 9;
-        for (let x = x0 + 1; x < x1; x++) { g.set(x, cy - 3, ACC1); g.set(x, cy + 4, ACC1); }
-        for (let y = cy - 2; y < cy + 4; y++) { g.set(x0, y, ACC1); g.set(x1, y, ACC1); }
+        const x0 = s ? cx + 3 : cx - 11, x1 = x0 + 7;
+        for (let x = x0 + 1; x < x1; x++) { g.set(x, cy - 3, ACC1); g.set(x, cy + 3, ACC1); }
+        for (let y = cy - 2; y < cy + 3; y++) { g.set(x0, y, ACC1); g.set(x1, y, ACC1); }
         g.set(x0 + 2, cy - 2, ACC2); g.set(x0 + 1, cy - 1, ACC2);
       }
       g.rect(cx - 3, cy - 1, cx + 2, cy - 1, ACC1);
