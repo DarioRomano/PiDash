@@ -188,10 +188,10 @@ h2 time { display: block; font-size: clamp(76px, 9vw, 128px); line-height: 0.95;
 
 .centre { grid-template-columns: 1fr; justify-items: center; }
 .centre .words { display: grid; grid-template-columns: 5fr 7fr; gap: 0 clamp(32px, 5vw, 72px); align-items: end; }
-.centre .pictures { position: relative; width: min(920px, 100%); margin-top: 84px; }
+.centre .pictures { position: relative; width: min(920px, 100%); margin-top: 148px; }
 
-/* Haku and Milo, as PiDash draws them, at twice and a half their size. */
-.cat { position: absolute; z-index: 1; bottom: 100%; width: 160px; height: 110px; image-rendering: pixelated; background-size: auto 100%; }
+/* Haku and Milo, as PiDash draws them, at twice their size. */
+.cat { position: absolute; z-index: 1; bottom: 100%; width: 192px; height: 132px; image-rendering: pixelated; background-size: auto 100%; }
 .haku { left: 10%; background-image: url("img/haku.png"); animation: breathe 3.2s steps(1) infinite; }
 .milo { right: 8%; background-image: url("img/milo.png"); }
 @keyframes breathe { 50% { background-position-x: 100%; } }
@@ -237,8 +237,8 @@ h2 time { display: block; font-size: clamp(76px, 9vw, 128px); line-height: 0.95;
   .stagger .tv:last-child { margin-top: 14px; }
   .command { flex-direction: column; align-items: stretch; padding: 8px 14px 14px; }
   .command code { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .cat { width: 108px; height: 74px; }
-  .centre .pictures { margin-top: 52px; }
+  .cat { width: 96px; height: 66px; }
+  .centre .pictures { margin-top: 78px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

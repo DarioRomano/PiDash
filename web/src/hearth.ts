@@ -112,7 +112,7 @@ const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 // settle only on top of something or right next to it. If something new
 // appears where a cat is, the cats slip away until the next scene.
 
-const SCALE = 3;
+const SCALE = 2;
 const PAD = 10; // room kept clear around every piece of information, px
 const STEP = 16; // how finely spots along a surface are tried, px
 const MAX_NEWS = 8; // pieces of news kept while nobody can see them
@@ -965,8 +965,8 @@ export class HearthPage {
       const card = el("div", "hh-pet");
       const img = document.createElement("img");
       img.className = "hh-portrait";
-      img.width = W * 3;
-      img.height = H * 3;
+      img.width = W * 2;
+      img.height = H * 2;
       img.alt = "";
       img.src = frameUrl(name, p.mood === "asleep" ? "sleep" : name === "haku" ? "loaf" : "sit", 0, outfitOf(g.wardrobe, name));
       const text = el("div", "hh-pet-text");
