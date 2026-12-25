@@ -1022,6 +1022,7 @@ function applyConfig(cfg: ClientConfig) {
   look.set(d.look || "full", d.safe_area);
   rail.pitch = look.tilePitch;
   rail.endRoom = look.margin;
+  rail.namesOnOneLine = look.placed;
   // The four corners belong to the full screen; the other looks have a place for everything.
   stage.dataset.clock = look.placed ? "bottom-left" : d.clock_position || "bottom-left";
   stage.dataset.clockSize = d.clock_size || "large";
