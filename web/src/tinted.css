@@ -43,10 +43,12 @@
 #stage[data-tinted] #rail-strip { gap: 28px; padding: 0; }
 #stage[data-tinted] .tile {
   flex: 0 0 120px;
+  min-width: 0; /* the name of the chosen tile runs on under the next ones, and never pushes them away */
   height: 156px;
   display: grid;
   grid-template: 120px 36px / max-content max-content;
   align-items: end;
+  justify-content: start; /* or a long name would pull the icon to the left with it */
   justify-items: start;
   column-gap: 12px;
   border: 0;
@@ -70,6 +72,8 @@
 /* Only the chosen tile says its name, and has the room to say all of it. */
 #stage[data-tinted] :is(.tile-label, .tile-sub) { display: none; max-width: none; min-height: 0; font-size: 24px; line-height: 1; white-space: nowrap; }
 #stage[data-tinted] .tile.focused :is(.tile-label, .tile-sub:not(:empty)) { display: block; }
+/* Moved to the left where they would leave the screen (see rail.ts). */
+#stage[data-tinted] .tile.focused :is(.tile-label, .tile-sub) { translate: calc(-1 * var(--words-back, 0px)); }
 #stage[data-tinted] .tile-label { grid-area: 2 / 1; letter-spacing: 0; }
 #stage[data-tinted] .tile-sub { grid-area: 2 / 2; }
 #stage[data-tinted] .tile.running .tile-art::after {
@@ -87,6 +91,7 @@
 #stage[data-tinted] .tile.moving::before { left: 4px; }
 #stage[data-tinted] .tile.moving::after { left: 96px; right: auto; }
 #stage[data-tinted] #rail-hint { position: absolute; right: var(--margin); bottom: 0; margin: 0; font-size: 20px; text-shadow: none; }
+#stage[data-tinted] :is(#rail-hint.in-the-way, .tile.unnamed.moving :is(.tile-label, .tile-sub)) { visibility: hidden; }
 
 #stage[data-tinted] .pb-row { background: var(--wall-raised); border: 0; box-shadow: none; }
 #stage[data-tinted] .pb-label { align-items: flex-start; justify-content: center; text-shadow: none; }

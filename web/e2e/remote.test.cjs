@@ -1007,6 +1007,48 @@ test("on one line, all of it stands along the bottom edge, and the app row just 
   }
 });
 
+test("the app row of the new looks keeps its spacing, whatever the chosen tile has to say", async () => {
+  for (const look of ["line", "framed"]) {
+    const own = await startPiDash(`look = "${look}"\npixel_shift = 0\n` + APPS + '\n[pihole]\nurl = "http://127.0.0.1:1"\n[[apps]]\nid = "long"\nname = "A program with a rather long name"\nurl = "http://nas.local:5000"\n');
+    try {
+      const page = await openPage(own.base);
+      const remote = remoteFor(page, own.base);
+      await page.waitForFunction(() => !document.getElementById("weather").hidden, null, { timeout: 20000 });
+      await remote.press("select");
+      await page.waitForTimeout(600);
+      const count = await page.evaluate(() => document.querySelectorAll(".tile").length);
+      let wide = 0;
+      for (let i = 0; i < count; i++) {
+        await page.waitForTimeout(350); // the row slides
+        const now = await page.evaluate(() => {
+          const tiles = [...document.querySelectorAll(".tile")];
+          const chosen = tiles.find((t) => t.classList.contains("focused"));
+          const words = [...chosen.querySelectorAll(".tile-label, .tile-sub")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+          const hint = document.getElementById("rail-hint");
+          return {
+            name: chosen.textContent,
+            steps: tiles.slice(1).map((t, k) => Math.round(t.getBoundingClientRect().left - tiles[k].getBoundingClientRect().left)),
+            icon: Math.round(chosen.querySelector(".tile-art").getBoundingClientRect().left - chosen.getBoundingClientRect().left),
+            from: Math.min(...words.map((w) => w.left)),
+            to: Math.max(...words.map((w) => w.right)),
+            hint: hint.checkVisibility({ visibilityProperty: true }) ? hint.getBoundingClientRect().left : 1920,
+          };
+        });
+        assert.deepEqual([...new Set(now.steps)], [148], `${look}: the tiles stand evenly with "${now.name}" chosen`);
+        assert.equal(now.icon, 0, `${look}: the icon of "${now.name}" stays in its place`);
+        assert.ok(now.from >= 0 && now.to <= 1920 - 50, `${look}: "${now.name}" stays on the screen: ${now.from} to ${now.to}`);
+        assert.ok(now.to < now.hint, `${look}: "${now.name}" (to ${now.to}) runs into the hint (from ${now.hint})`);
+        if (now.to - now.from > 148) wide++;
+        await remote.press("right");
+      }
+      assert.ok(wide > 0, "some tile had more to say than fits its own width");
+      await page.context().close();
+    } finally {
+      await own.stop();
+    }
+  }
+});
+
 test("only the photo is shown as it is, without the darkening for the texts", async () => {
   const page = await dashboard();
   const remote = remoteFor(page, pi.base);

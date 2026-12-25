@@ -32,6 +32,9 @@ export class Rail {
   pitch = 284;
   /** Room kept clear after the last tile, for a row that runs up to the edge of the screen. */
   endRoom = 0;
+  /** Only the chosen tile says its name, on one line with the hint at the end of the row. */
+  namesOnOneLine = false;
+  private offset = 0;
   private announced: string | null = null;
 
   /** Called when another tile becomes the selected one; null when the rail closes. */
@@ -323,8 +326,12 @@ export class Rail {
       tiles[i].classList.toggle("moving", i === this.focus && this.before !== null);
     }
     this.announce();
+    if (scroll) this.scrollToFocus();
+    // Once whoever was told of the new tile has changed the hint.
+    if (this.namesOnOneLine) requestAnimationFrame(() => this.fitWords());
+  }
 
-    if (!scroll) return;
+  private scrollToFocus() {
     // Keep the focused tile on screen when there are more tiles than fit.
     const avail = (this.root.clientWidth || VIEW_WIDTH) - this.endRoom;
     const total = this.items.length * this.pitch;
@@ -333,6 +340,24 @@ export class Rail {
       const centre = this.focus * this.pitch + this.pitch / 2;
       offset = Math.max(0, Math.min(total - avail, centre - avail / 2));
     }
+    this.offset = offset;
     this.strip.style.transform = `translateX(${-offset}px)`;
+  }
+
+  /** Keeps the chosen tile's name on the screen, and the hint out of its way. */
+  private fitWords() {
+    const tile = this.strip.children[this.focus] as HTMLElement | undefined;
+    const hint = this.root.querySelector<HTMLElement>("#rail-hint");
+    if (!this.opened || !tile || !hint) return;
+    let width = 0;
+    for (const e of tile.querySelectorAll<HTMLElement>(".tile-label, .tile-sub")) width = Math.max(width, e.offsetLeft + e.offsetWidth);
+    const room = this.root.clientWidth - this.endRoom;
+    const end = this.focus * this.pitch - this.offset + width;
+    const back = Math.max(0, end - room);
+    tile.style.setProperty("--words-back", `${back}px`);
+    const meet = end - back + 24 > room - hint.offsetWidth;
+    // While a tile is being moved the hint says how to put it down: then the name gives way.
+    hint.classList.toggle("in-the-way", meet && !this.isMoving);
+    tile.classList.toggle("unnamed", meet && this.isMoving);
   }
 }
