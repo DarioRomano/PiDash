@@ -4,6 +4,6 @@ package server
 // brought, in a few lines. It is rewritten for every release: the release
 // stops if it was not (scripts/check-whatsnew.sh).
 var whatsNew = []string{
-	"Haku and Milo have been drawn anew, after photos of the two real cats: bold outlines, their own markings, and a new way of walking, running and napping.",
-	"Their outfits from Hearth's shop are drawn anew, too.",
+	"Haku and Milo notice when the view changes: they fall when their perch goes, leap aside when something needs the room, and sit on top of the open app row.",
+	"In the looks \"on one line\" and \"framed\", the icons of the app row stay evenly spaced, and the cats keep clear of the clock.",
 }

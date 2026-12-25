@@ -165,9 +165,6 @@ const FIRST = ["first-light.jpg", "morning-mist.jpg", "ridges.jpg", "blue-hour.j
       fs.writeFileSync(path.join(OUT, "assets", name), code);
     }
     html = html.replaceAll('"/assets/', '"assets/').replace("<title>", '<meta name="robots" content="noindex" />\n    <script src="data.js"></script>\n    <script src="shim.js"></script>\n    <title>');
-    // On the TV the cats take a moment to notice that a page was opened over
-    // them; whoever tries things here is quicker than that.
-    html = html.replace("</head>", "  <style>#stage.panel-open #cats, #stage.rail-open #cats { opacity: 0; } #cats { transition: opacity 0.2s; }</style>\n  </head>");
     fs.writeFileSync(path.join(OUT, "index.html"), html);
     for (const name of ["shim.js", "settings.html"]) fs.copyFileSync(path.join(HERE, name), path.join(OUT, name));
 

@@ -127,3 +127,26 @@ test("the arrow keys drive it only while the remote is in use", async () => {
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });
+
+test("the cats come down when the view leaves only the photo", async () => {
+  const page = await openPage(base, "/PiDash/");
+  await page.waitForSelector("#screen iframe.ready", { timeout: 20000 });
+  const demo = page.frames().find((f) => f.url().includes("/demo/"));
+  // Where each cat's feet are, of those on the screen.
+  const feet = () => demo.evaluate(() => [...document.querySelectorAll("#cats .tv-cat-box")].map((b) => b.getBoundingClientRect()).filter((r) => r.right > 0 && r.left < innerWidth).map((r) => r.bottom));
+  for (let i = 0; i < 100 && (await feet()).length < 2; i++) await page.waitForTimeout(200);
+  await page.click('[data-press="down"]');
+  await page.click('[data-press="down"]');
+  assert.equal(await demo.evaluate(() => document.getElementById("stage").dataset.view), "photo");
+  await page.waitForTimeout(2500);
+  const down = await feet();
+  assert.equal(down.length, 2);
+  for (const y of down) assert.ok(y > 1000, `a cat hangs at ${y}`);
+  // They stay while the app row is open.
+  await page.click('[data-press="select"]');
+  await page.waitForTimeout(2000);
+  assert.equal((await feet()).length, 2);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
