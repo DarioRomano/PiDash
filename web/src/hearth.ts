@@ -105,14 +105,19 @@ const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 // The cats never cover anything on the screen: the clock, the date, the
 // weather, a notice, a page. They walk along the bottom edge where it is
 // free, climb onto whatever is in the way and down the other side, and
-// settle only on top of something or right next to it. If something new
-// appears where a cat is, the cats slip away until the next scene.
+// settle only on top of something or right next to it. When the view changes
+// (Down on the remote, the app row, a page) they see to it at once: a cat
+// whose perch is gone falls to whatever is below, and one that is suddenly in
+// the way leaps to the nearest free spot. If something else appears where a
+// cat is during a scene, the cats slip away until the next one.
 
 const SCALE = 0.5; // the cats' pictures are 384 wide; on the TV they are half that
 const PAD = 10; // room kept clear around every piece of information, px
 const STEP = 16; // how finely spots along a surface are tried, px
 const MAX_NEWS = 8; // pieces of news kept while nobody can see them
 const JUMP = 0.9; // px per ms, up or down
+const GRAVITY = 0.0045; // px per ms², for a cat that falls
+const GIVE = 14; // how far a perch may shift before the cat on it minds, px
 
 type Box = { l: number; t: number; r: number; b: number };
 type Pt = { x: number; y: number }; // x: the sprite's left; y: where its feet are
@@ -140,7 +145,7 @@ const measure = document.createElement("canvas").getContext("2d")!;
  * (not its line box, so a cat can sit right on top of the clock's digits),
  * pictures, icons and bars. The photo behind it all and the cats don't count.
  */
-function infoOnScreen(): Box[] {
+function infoOnScreen(gone?: Set<Element>): Box[] {
   const out: Box[] = [];
   const vw = window.innerWidth, vh = window.innerHeight;
   const onScreen = (r: DOMRect) => r.width >= 1 && r.height >= 1 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh;
@@ -150,7 +155,12 @@ function infoOnScreen(): Box[] {
       if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
       const e = n as Element;
       if (e.matches("#backdrop, #dim, #cats, script, style, template")) return NodeFilter.FILTER_REJECT;
-      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return NodeFilter.FILTER_REJECT;
+      if (gone?.has(e)) return NodeFilter.FILTER_REJECT;
+      if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        // An element that only passes its children on to the layout (the clock,
+        // in two of the looks) is not visible itself, but they are.
+        return getComputedStyle(e).display === "contents" ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_REJECT;
+      }
       return NodeFilter.FILTER_ACCEPT;
     },
   });
@@ -159,7 +169,9 @@ function infoOnScreen(): Box[] {
       const text = (n.textContent ?? "").trim();
       const p = n.parentElement;
       if (!text || !p) continue;
-      measure.font = getComputedStyle(p).font;
+      const css = getComputedStyle(p);
+      // The shorthand is empty for a font of unusual width; that does not matter for its height.
+      measure.font = css.font || `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
       const m = measure.measureText(text);
       const asc = m.fontBoundingBoxAscent, all = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
       range.selectNodeContents(n);
@@ -178,7 +190,43 @@ function infoOnScreen(): Box[] {
       if (onScreen(r)) out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
     }
   }
+  // The app row and the photo's bar count as a whole, not icon by icon: a cat
+  // may sit on top of the row, never in it.
+  for (const bar of [document.querySelectorAll("#rail.open .tile"), document.querySelectorAll("#photo-bar.open")]) {
+    const rs = [...bar].map((e) => e.getBoundingClientRect()).filter(onScreen);
+    if (!rs.length) continue;
+    // The selected tile stands out above the others; the row's own top has room for it.
+    const top = Math.min(...rs.map((r) => r.top), bar[0].closest("#rail-strip")?.getBoundingClientRect().top ?? Infinity);
+    out.push({ l: Math.min(...rs.map((r) => r.left)), t: top, r: Math.max(...rs.map((r) => r.right)), b: Math.max(...rs.map((r) => r.bottom)) });
+  }
   return out;
+}
+
+/**
+ * The same, as it will be once everything that is fading or sliding just now
+ * has arrived: the cats make for where there will be room, not for where
+ * there is some at this moment. The transitions are put to their ends, looked
+ * at and put back in one go, so nothing of it is ever drawn.
+ */
+function infoToCome(): Box[] {
+  const moved: { a: Animation; was: CSSNumberish }[] = [];
+  const gone = new Set<Element>();
+  try {
+    const fading: Element[] = [];
+    for (const a of document.getAnimations()) {
+      const e = (a.effect as KeyframeEffect | null)?.target;
+      const end = Number(a.effect?.getComputedTiming().endTime);
+      if (!(a instanceof CSSTransition) || !e || a.currentTime === null || !(end <= 3000) || e.closest("#backdrop, #dim, #cats")) continue;
+      moved.push({ a, was: a.currentTime });
+      // Just short of the end: a transition that has ended would be over for good.
+      a.currentTime = end - 0.01;
+      if (a.transitionProperty === "opacity") fading.push(e);
+    }
+    for (const e of fading) if (Number(getComputedStyle(e).opacity) < 0.02) gone.add(e);
+    return infoOnScreen(gone);
+  } finally {
+    for (const { a, was } of moved) a.currentTime = was;
+  }
 }
 
 /**
@@ -251,6 +299,41 @@ class Ground {
     return true;
   }
 
+  /** Whether a cat lying at p would cover nothing and stay on the screen. */
+  fits(p: Pt) {
+    const b = catBox(p);
+    return b.l >= 0 && b.r <= this.width && b.t >= 0 && this.free(b);
+  }
+
+  /** The heights at which something would carry a cat at x: the floor, and the tops of things. */
+  private carriers(x: number) {
+    const cw = shape.right - shape.left;
+    const tops = this.blocked.filter((b) => x >= b.l - shape.left - cw * 0.3 - GIVE && x <= b.r - shape.left - cw * 0.7 + GIVE).map((b) => b.t);
+    return [this.floor, ...tops];
+  }
+
+  /** Where a cat lying at p still lies well, give or take a little; null if its perch is gone or taken. */
+  foothold(p: Pt): Pt | null {
+    const near = this.carriers(p.x).filter((y) => Math.abs(y - p.y) <= GIVE).sort((a, b) => Math.abs(a - p.y) - Math.abs(b - p.y));
+    const y = near.find((y) => this.fits({ x: p.x, y }));
+    return y === undefined ? null : { x: p.x, y };
+  }
+
+  /** Where a cat at p lands if it just drops; null if there is something in the way. */
+  landing(p: Pt): Pt | null {
+    const ys = this.carriers(p.x).filter((y) => y > p.y).sort((a, b) => a - b);
+    const y = ys.find((y) => this.fits({ x: p.x, y }));
+    return y !== undefined && this.clear(p, { x: p.x, y }) ? { x: p.x, y } : null;
+  }
+
+  /** The nearest spot to leap to that is not taken, the way there clear if possible. */
+  refuge(p: Pt, taken: (q: Pt) => boolean): Pt | null {
+    const far = (q: Pt) => Math.hypot(q.x - p.x, q.y - p.y);
+    const spots = this.spots.filter((q) => this.fits(q) && !taken(q)).sort((a, b) => far(a) - far(b));
+    const to = spots.slice(0, 40).find((q) => this.clear(p, q)) ?? spots[0];
+    return to ? { x: to.x, y: to.y } : null;
+  }
+
   /** The nearest spot to p, if p is on the map. */
   near(p: Pt) {
     let best: number | undefined, d = 24;
@@ -303,6 +386,9 @@ class Ground {
   }
 }
 
+/** Ends a scene in the middle: the view changed under the cats' feet. */
+class Startled extends Error {}
+
 /**
  * Haku and Milo on the dashboard. Every few minutes one of a few short
  * scenes plays; never while a page is open, an app runs, or at night.
@@ -326,8 +412,17 @@ export class TVCats {
   // News that waits for its turn, and whether it is being told.
   private news: string[] = [];
   private telling = false;
+  // How often the view has changed, and how often it had when what the cats
+  // are doing began; whoever waits meanwhile is woken by a change.
+  private changes = 0;
+  private known = 0;
+  private waiting = new Set<() => void>();
 
-  constructor(private root: HTMLElement, private quiet: () => boolean) {
+  /**
+   * quiet says when no scene is to start; hidden when even cats that stay on
+   * the screen are out of place there (a page, an app, the night).
+   */
+  constructor(private root: HTMLElement, private quiet: () => boolean, private hidden: () => boolean = quiet) {
     for (const s of [this.milo, this.haku]) {
       const box = el("div", "tv-cat-box");
       box.append(el("div", "tv-bubble"), s.el);
@@ -370,7 +465,7 @@ export class TVCats {
   setStay(on: boolean, force = false) {
     if (on === this.stay && !force) return;
     this.stay = on;
-    const live = on && this.enabled;
+    const live = this.live;
     this.root.classList.toggle("resident", live);
     window.clearInterval(this.lounger);
     if (live) {
@@ -395,41 +490,154 @@ export class TVCats {
     return (this.at.get(s)?.x ?? -1000) > -500;
   }
 
-  /** Whether a cat lying at p would cover nothing and stay on the screen. */
-  private fits(g: Ground, p: Pt) {
-    const b = catBox(p);
-    return b.l >= 0 && b.r <= g.width && b.t >= 0 && g.free(b);
+  /** Whether the cats are on the screen all the time. */
+  private get live() {
+    return this.stay && this.enabled;
+  }
+
+  private get startled() {
+    return this.changes !== this.known;
+  }
+
+  /** Waits, unless the view changes first; returns whether it did not. */
+  private async pause(ms: number): Promise<boolean> {
+    if (this.startled) return false;
+    await new Promise<void>((done) => {
+      const wake = () => {
+        window.clearTimeout(timer);
+        this.waiting.delete(wake);
+        done();
+      };
+      const timer = window.setTimeout(wake, ms);
+      this.waiting.add(wake);
+    });
+    return !this.startled;
+  }
+
+  /** For scenes: waits, and ends the scene if the view changes. */
+  private async wait(ms: number) {
+    if (!(await this.pause(ms))) throw new Startled();
+  }
+
+  /**
+   * The view has changed: whatever the cats are doing stops, and each sees to
+   * it that it has a place in the new one.
+   */
+  async viewChanged() {
+    if (!this.enabled) return;
+    this.changes++;
+    for (const wake of [...this.waiting]) wake();
+    if (this.playing) return; // the scene ends, and looks after the cats itself
+    while (this.moving) await sleep(15);
+    await this.lounge();
+  }
+
+  /** Both cats fade away where they are. */
+  private async slipAway() {
+    const boxes = [this.haku, this.milo].filter((s) => this.onScreen(s)).map((s) => this.box(s));
+    if (boxes.length) {
+      for (const b of boxes) b.classList.add("away");
+      await sleep(400);
+    }
+    this.offStage();
+    for (const b of boxes) b.classList.remove("away");
+  }
+
+  /**
+   * Cats whose place has gone, or is taken by something else now, find
+   * another: down to whatever is below, or with a leap to the nearest free
+   * spot. Returns whether there was any such cat.
+   */
+  private async regain(g: Ground) {
+    const moves: Promise<void>[] = [];
+    for (const s of [this.haku, this.milo]) {
+      const home = this.home.get(s);
+      if (!home || !this.onScreen(s)) continue;
+      const still = g.foothold(home);
+      if (still) {
+        // The clock's digits are not all equally high: the cat goes along.
+        if (still.y !== home.y) this.moveBox(s, still, 200, "ease");
+        this.home.set(s, still);
+        continue;
+      }
+      const other = this.home.get(s === this.haku ? this.milo : this.haku);
+      const taken = (p: Pt) => !!other && overlaps(catBox(p), catBox(other));
+      const below = g.landing(home);
+      const fall = !!below && !taken(below);
+      const to = fall ? below : g.refuge(home, taken);
+      if (to) this.home.set(s, to);
+      else this.home.delete(s);
+      moves.push(this.dodge(g, s, to, fall));
+    }
+    await Promise.all(moves);
+    return moves.length > 0;
+  }
+
+  /** One cat falls or leaps to a new place; with none to go to, it fades away. */
+  private async dodge(g: Ground, s: Sprite, to: Pt | null, fall: boolean) {
+    this.say(s, "");
+    if (!to) {
+      const box = this.box(s);
+      box.classList.add("away");
+      await sleep(400);
+      this.place(s, { x: -1000, y: 0 }, "sit");
+      box.classList.remove("away");
+      return;
+    }
+    const from = this.at.get(s)!;
+    const far = Math.hypot(to.x - from.x, to.y - from.y);
+    const ms = fall ? Math.sqrt((2 * far) / GRAVITY) : 260 + far * 0.45;
+    if (Math.abs(to.x - from.x) > 1) s.face(to.x < from.x);
+    s.set("run");
+    if (!fall) {
+      // Not in a straight line, but in an arc.
+      const up = -Math.min(110, far * 0.25);
+      s.el.animate([{ translate: "0 0", easing: "ease-out" }, { translate: `0 ${up}px`, easing: "ease-in" }, { translate: "0 0" }], ms);
+    }
+    this.moveBox(s, to, ms, fall ? "cubic-bezier(.33,0,.67,.33)" : "linear"); // the curve is that of a free fall
+    await this.arrived(s, ms);
+    if (this.startled) {
+      this.home.set(s, this.at.get(s)!);
+      return;
+    }
+    // Landed: down in the knees, up again, and a look around.
+    s.set("sit");
+    s.el.animate([{ transform: "none" }, { transform: "scale(1.1, 0.82)" }, { transform: "scale(0.97, 1.04)" }, { transform: "none" }], { duration: 320, easing: "ease-out" });
+    const line = "mrrp?!";
+    const bubble = catBox(to, this.talk(line));
+    if (bubble.l >= 0 && bubble.r <= g.width && bubble.t >= 0 && g.free(bubble)) {
+      this.say(s, line);
+      await this.pause(1500);
+      this.say(s, "");
+    }
   }
 
   /** One look at how the resident cats are doing; does at most one thing. */
   private async lounge() {
-    if (!this.stay || !this.enabled || this.playing || this.moving) return;
-    if (this.quiet()) {
-      // Night, a page or an app: they slip away, and come back after.
-      if (this.onScreen(this.haku) || this.onScreen(this.milo)) {
-        for (const s of [this.haku, this.milo]) this.box(s).classList.add("away");
-        await sleep(400);
-        this.offStage();
-        for (const s of [this.haku, this.milo]) this.box(s).classList.remove("away");
-      }
-      return;
-    }
+    if (!this.live || this.playing || this.moving) return;
     this.moving = true;
+    this.known = this.changes;
     try {
-      const g = this.ground();
-      for (const s of [this.haku, this.milo]) {
-        const home = this.home.get(s);
-        if (!home || !this.onScreen(s)) return await this.settle(g, s, true);
-        if (!this.fits(g, home)) return await this.settle(g, s, false);
+      if (this.hidden()) {
+        // Night, a page or an app: they slip away, and come back after.
+        if (this.onScreen(this.haku) || this.onScreen(this.milo)) await this.slipAway();
+        return;
       }
+      const g = this.ground();
+      if (await this.regain(g)) {
+        // They stay awhile where they have ended up.
+        this.nextWander = Math.max(this.nextWander, Date.now() + 20_000);
+        return;
+      }
+      for (const s of [this.haku, this.milo])
+        if (!this.home.has(s) || !this.onScreen(s)) return await this.settle(g, s, true);
       if (Date.now() < this.nextWander) return;
       this.nextWander = Date.now() + 60_000 + Math.random() * 150_000;
       const s = pick([this.haku, this.milo])!;
       if (Math.random() < 0.4) {
         // Just a stretch and a new way of lying.
         s.set("sit");
-        await sleep(1500);
-        s.set(pick(s === this.haku ? ["loaf", "sleep"] : ["loaf", "sleep", "sit"] as Pose[])!);
+        if (await this.pause(1500)) s.set(pick(s === this.haku ? ["loaf", "sleep"] : ["loaf", "sleep", "sit"] as Pose[])!);
       } else {
         await this.settle(g, s, false);
       }
@@ -458,7 +666,9 @@ export class TVCats {
     const haku = s === this.haku;
     if (entering) this.enter(g, s, spot, "walk");
     await this.travel(g, s, spot, "walk", haku ? 0.12 : 0.16);
-    this.home.set(s, spot);
+    // Stopped on the way by a change of the view: it goes on from there.
+    this.home.set(s, this.startled ? this.at.get(s)! : spot);
+    if (this.startled) return;
     s.set(pick(haku ? ["loaf", "sleep", "sleep"] : ["sit", "loaf", "sleep"] as Pose[])!);
     if (Math.random() < 0.3) {
       this.say(s, pick(["prrt.", "*slow blink*"])!);
@@ -473,6 +683,7 @@ export class TVCats {
     this.say(this.haku, "");
     this.say(this.milo, "");
     await Promise.all(out.map((s) => this.leave(g, s, "walk", 0.2)));
+    if (this.startled) throw new Startled();
     this.home.clear();
   }
 
@@ -518,6 +729,7 @@ export class TVCats {
   /** Walks or runs a cat through the corners of a route; up and down are quick hops. */
   private async go(s: Sprite, route: Pt[], pose: Pose, speed: number) {
     for (const p of route) {
+      if (this.startled) return;
       const from = this.at.get(s)!;
       if (p.x === from.x && p.y === from.y) continue;
       const up = p.y < from.y;
@@ -538,18 +750,24 @@ export class TVCats {
     const box = this.box(s);
     const p = this.at.get(s)!;
     const want = { x: p.x, y: p.y - shape.foot };
-    await sleep(ms);
+    if (!(await this.pause(ms))) return this.freeze(s);
     for (let waited = 0; waited < 800; waited += 30) {
       const m = new DOMMatrixReadOnly(getComputedStyle(box).transform);
       if (Math.abs(m.e - want.x) < 1 && Math.abs(m.f - want.y) < 1) return;
-      await sleep(30);
+      if (!(await this.pause(30))) return this.freeze(s);
     }
+  }
+
+  /** Stops a cat on its way, right where it is now. */
+  private freeze(s: Sprite) {
+    const m = new DOMMatrixReadOnly(getComputedStyle(this.box(s)).transform);
+    this.place(s, { x: m.e, y: m.f + shape.foot }, "sit");
   }
 
   /** The screen as it is now, for one scene. */
   private ground(extra: Box[] = []) {
     const safe = parseFloat(getComputedStyle(this.root).getPropertyValue("--safe")) || 0;
-    const blocked = [...infoOnScreen(), ...extra].map((b) => grow(b, PAD));
+    const blocked = [...infoToCome(), ...extra].map((b) => grow(b, PAD));
     return new Ground(blocked, window.innerHeight - safe - 18, window.innerWidth);
   }
 
@@ -558,13 +776,13 @@ export class TVCats {
    * With no such route it fades out and back in there instead.
    */
   private async travel(g: Ground, s: Sprite, to: Pt, pose: Pose, speed: number) {
+    if (this.startled) return;
     const a = g.near(this.at.get(s)!), b = g.near(to);
     const route = a !== undefined && b !== undefined ? g.route(a, b) : null;
     if (route) return this.go(s, route, pose, speed);
     const box = this.box(s);
     box.classList.add("away");
-    await sleep(400);
-    this.place(s, to, pose);
+    if (await this.pause(400)) this.place(s, to, pose);
     box.classList.remove("away");
     await sleep(400);
   }
@@ -608,13 +826,36 @@ export class TVCats {
 
   private start() {
     this.playing = true;
+    this.known = this.changes;
     this.root.classList.add("playing");
     this.watch(true);
   }
 
-  private end() {
+  private async end() {
     this.say(this.haku, "");
     this.say(this.milo, "");
+    if (this.startled) {
+      this.watch(false);
+      await sleep(50); // both have stopped by then
+      this.known = this.changes;
+      const here = [this.haku, this.milo].filter((s) => this.onScreen(s));
+      for (const s of here) this.home.set(s, this.at.get(s)!);
+      if (this.live && !this.hidden()) {
+        // The scene is off; they stay, and find their places from where they are.
+        this.playing = false;
+        this.root.classList.remove("playing");
+        void this.lounge();
+        return;
+      }
+      if (!this.hidden()) {
+        // They get back on their feet and run off.
+        const g = this.ground();
+        await this.regain(g);
+        await Promise.all(here.filter((s) => this.onScreen(s)).map((s) => this.leave(g, s, "run", 0.5)));
+      }
+      if (this.startled || this.hidden()) await this.slipAway();
+      this.home.clear();
+    }
     this.place(this.haku, { x: -1000, y: 0 }, "sit");
     this.place(this.milo, { x: -1000, y: 0 }, "sit");
     this.watch(false);
@@ -626,12 +867,12 @@ export class TVCats {
     if (!this.enabled) return;
     if (this.playing || (this.quiet() && !kind)) return this.schedule(60_000);
     this.start();
-    const g = this.ground();
-    await this.sendOff(g);
     const W3 = shape.right - shape.left;
     // Scenes that need room somewhere and find none become a quick zoom past.
     let roomy = true;
     try {
+      const g = this.ground();
+      await this.sendOff(g);
       kind ??= pick(["zoom", "stroll", "chase", "theft", "climb", "cuddle"]);
       this.root.dataset.scene = kind;
       switch (kind) {
@@ -643,7 +884,7 @@ export class TVCats {
           this.place(this.haku, { x: a, y: g.floor }, "run");
           this.place(this.milo, { x: a, y: g.floor }, "run");
           const haku = this.travel(g, this.haku, { x: b, y: g.floor }, "run", 0.55);
-          await sleep(700);
+          await this.wait(700);
           await this.travel(g, this.milo, { x: b, y: g.floor }, "run", 0.6);
           await haku;
           break;
@@ -662,12 +903,12 @@ export class TVCats {
           await this.travel(g, this.haku, spot, "walk", 0.12);
           this.haku.set("loaf");
           this.say(this.haku, pick(lines));
-          await sleep(5000);
+          await this.wait(5000);
           this.say(this.haku, "");
           this.haku.set("sleep");
-          await sleep(14_000);
+          await this.wait(14_000);
           this.haku.set("sit");
-          await sleep(1200);
+          await this.wait(1200);
           await this.leave(g, this.haku, "walk", 0.12);
           break;
         }
@@ -683,10 +924,10 @@ export class TVCats {
           await this.travel(g, this.milo, spot, "run", 0.5);
           this.milo.set("sit");
           this.say(this.milo, pick(lines));
-          await sleep(4000);
+          await this.wait(4000);
           this.say(this.milo, "");
           this.milo.set("sleep");
-          await sleep(12_000);
+          await this.wait(12_000);
           await this.leave(g, this.milo, "run", 0.5);
           break;
         }
@@ -712,13 +953,13 @@ export class TVCats {
           this.milo.face(pair.m.x > pair.h.x);
           this.milo.set("sleep");
           this.say(this.milo, "♥");
-          await sleep(3000);
+          await this.wait(3000);
           this.say(this.milo, "");
           this.haku.set("sleep");
-          await sleep(16_000);
+          await this.wait(16_000);
           this.haku.set("sit");
           this.milo.set("sit");
-          await sleep(1000);
+          await this.wait(1000);
           await Promise.all([this.leave(g, this.milo, "run", 0.5), this.leave(g, this.haku, "walk", 0.12)]);
           break;
         }
@@ -742,13 +983,13 @@ export class TVCats {
           await this.travel(g, this.haku, h, "walk", 0.12);
           this.haku.set("eat");
           this.say(this.haku, t("nom."));
-          await sleep(5000);
+          await this.wait(5000);
           this.enter(g, this.milo, m, "run");
           await this.travel(g, this.milo, m, "run", 0.8);
           this.milo.set("sit");
           this.milo.face(m.x > h.x);
           this.say(this.milo, t("hey! that's mine!"));
-          await sleep(4000);
+          await this.wait(4000);
           this.say(this.milo, "");
           this.say(this.haku, "");
           await Promise.all([this.leave(g, this.haku, "run", 0.4), this.leave(g, this.milo, "run", 0.45)]);
@@ -760,8 +1001,10 @@ export class TVCats {
         this.place(this.milo, { x: a, y: g.floor }, "run");
         await this.travel(g, this.milo, { x: b, y: g.floor }, "run", 0.66);
       }
+    } catch (e) {
+      if (!(e instanceof Startled)) throw e;
     } finally {
-      this.end();
+      await this.end();
       // Cats that stay on the screen anyway play a little less often.
       this.schedule(this.stay ? 480_000 + Math.random() * 480_000 : 180_000 + Math.random() * 180_000);
     }
@@ -805,13 +1048,17 @@ export class TVCats {
       this.place(this.milo, { x: g.left, y: g.floor }, "run");
       this.place(this.haku, { x: g.left, y: g.floor }, "run");
       const milo = this.travel(g, this.milo, { x: g.right, y: g.floor }, "run", 0.4);
-      await sleep(600);
+      await this.wait(600);
       const haku = this.travel(g, this.haku, { x: g.right, y: g.floor }, "run", 0.38);
       this.say(this.milo, "♥ ♥ ♥");
       await Promise.all([milo, haku]);
+    } catch (e) {
+      if (!(e instanceof Startled)) throw e;
     } finally {
       this.banner.classList.remove("shown");
-      this.end();
+      // Cut short: the news is told again, from the start.
+      if (this.startled) this.news.unshift(text);
+      await this.end();
     }
   }
 
@@ -830,11 +1077,13 @@ export class TVCats {
       await this.travel(g, this.milo, spot, "run", 1.2);
       this.milo.set("sit");
       this.say(this.milo, text);
-      await sleep(2200);
+      await this.wait(2200);
       this.say(this.milo, "");
       await this.leave(g, this.milo, "run", 1.2);
+    } catch (e) {
+      if (!(e instanceof Startled)) throw e;
     } finally {
-      this.end();
+      await this.end();
     }
   }
 
