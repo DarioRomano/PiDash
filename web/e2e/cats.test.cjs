@@ -7,7 +7,7 @@ const nodeTest = require("node:test");
 const { before, after } = nodeTest;
 const test = (name, fn) => nodeTest.test(name, { timeout: 400_000 }, fn);
 const assert = require("node:assert/strict");
-const { startPiDash, openPage, closeBrowser } = require("./harness.cjs");
+const { startPiDash, openPage, closeBrowser, remoteFor } = require("./harness.cjs");
 
 let pi;
 before(async () => {
@@ -147,4 +147,94 @@ test("cats that stay on the screen settle down, keep clear of everything and com
   } finally {
     await home.stop();
   }
+});
+
+// In the page: the cats that hang in the air, with nothing under their feet:
+// neither the bottom edge, nor the top of a text, a picture or the app row.
+function hovering() {
+  const tops = [];
+  const range = document.createRange();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seen = (e) => !e.closest("#backdrop, #cats, script, style") && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.textContent.trim() || !n.parentElement || !seen(n.parentElement)) continue;
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) tops.push({ l: r.left, r: r.right, from: r.top - 24, to: r.top + r.height * 0.5 });
+  }
+  for (const e of document.querySelectorAll("img, svg, #rail.open .tile, #photo-bar.open")) {
+    const r = e.getBoundingClientRect();
+    if (seen(e) && r.width) tops.push({ l: r.left, r: r.right, from: r.top - 44, to: r.top + 8 });
+  }
+  const out = [];
+  let cats = 0;
+  for (const box of document.querySelectorAll("#cats .tv-cat-box")) {
+    const r = box.getBoundingClientRect();
+    if (r.right < 0 || r.left > innerWidth) continue;
+    cats++;
+    if (r.bottom > innerHeight - 110 || tops.some((t) => t.l < r.right && t.r > r.left && r.bottom >= t.from && r.bottom <= t.to)) continue;
+    out.push(`${box.querySelector("img").className} at ${[r.left, r.bottom].map(Math.round)}`);
+  }
+  return { out, cats };
+}
+
+/** Waits until both cats lie somewhere that is a place, and says what was wrong if they never do. */
+async function placed(page, what, ms = 6000) {
+  let last;
+  for (const until = Date.now() + ms; Date.now() < until; await page.waitForTimeout(100)) {
+    const [a, b] = [await page.evaluate(coverage), await page.evaluate(hovering)];
+    last = { cats: b.cats, covers: a.out, hovers: b.out };
+    if (b.cats === 2 && !a.out.length && !b.out.length) return;
+  }
+  assert.fail(`${what}: ${JSON.stringify(last)}`);
+}
+
+for (const look of ["full", "line", "framed"]) {
+  test(`cats that stay find a new place when the view changes (${look})`, async () => {
+    const home = await startPiDash(`look = "${look}"\n[hearth]\nurl = "http://127.0.0.1:1"\nkey = "hd_e2e0123456789abcdef"\ncats_stay = true\n`);
+    try {
+      const page = await openPage(home.base);
+      const remote = remoteFor(page, home.base);
+      await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 20000 });
+      await page.waitForFunction(() => document.getElementById("cats").classList.contains("resident"), null, { timeout: 10000 });
+      await placed(page, "at the start", 40000);
+      // Every view, twice round: from nothing but the photo to everything there is.
+      for (let i = 0; i < 6; i++) {
+        await remote.press("down");
+        await placed(page, `view ${await page.evaluate(() => document.getElementById("stage").dataset.view)}`);
+      }
+      // The app row and the photo's bar, opened and closed.
+      for (const [open, name] of [["select", "app row"], ["up", "photo's bar"]]) {
+        await remote.press(open);
+        await placed(page, `${name} open`);
+        await page.screenshot({ path: `/tmp/pidash-cats-${look}-${open}.png` });
+        await remote.press("back");
+        await placed(page, `${name} closed`);
+      }
+      // Pressed faster than a cat falls.
+      for (let i = 0; i < 4; i++) await remote.press("down");
+      await placed(page, "after four changes in a row");
+      // A page has the screen to itself, and the cats come back after it.
+      await remote.press("help");
+      await page.waitForFunction(() => [...document.querySelectorAll("#cats .tv-cat-box")].every((b) => b.getBoundingClientRect().right < 0), null, { timeout: 1500 });
+      await remote.press("back");
+      await placed(page, "after a page", 40000);
+      assert.deepEqual(page.problems, []);
+    } finally {
+      await home.stop();
+    }
+  });
+}
+
+test("a scene ends when the view changes, and the cats run off", async () => {
+  const page = await openPage(pi.base);
+  const remote = remoteFor(page, pi.base);
+  await page.waitForFunction(() => document.getElementById("backdrop").classList.contains("has-photo"), null, { timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById("cats").classList.contains("on"), null, { timeout: 10000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("pidash:cats", { detail: "climb" })));
+  await page.waitForFunction(() => document.querySelector("#cats .tv-bubble.shown"), null, { timeout: 15000 });
+  // Milo would sleep up there for another quarter of a minute.
+  while ((await page.evaluate(() => document.getElementById("stage").dataset.view)) !== "photo") await remote.press("down");
+  await page.waitForFunction(() => !document.getElementById("cats").classList.contains("playing"), null, { timeout: 9000 });
+  assert.deepEqual(page.problems, []);
 });

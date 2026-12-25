@@ -378,9 +378,26 @@ const piholePage: PiholePage = new PiholePage(
 
 // --- Hearth: the household's game, and Haku and Milo --------------------------------
 
-const tvCats = new TVCats($("#cats"), () =>
-  night.now || tvAsleep || tvElsewhere || menu.isOpen || radar.isOpen || appsStatus.running !== "" || stage.classList.contains("panel-open") || stage.classList.contains("rail-open") || document.visibilityState !== "visible",
-);
+/** Whether something covers the dashboard, or nobody can see it. */
+const dashboardHidden = () =>
+  night.now || tvAsleep || tvElsewhere || menu.isOpen || radar.isOpen || appsStatus.running !== "" || stage.classList.contains("panel-open") || document.visibilityState !== "visible";
+const tvCats = new TVCats($("#cats"), () => dashboardHidden() || stage.classList.contains("rail-open"), dashboardHidden);
+
+// The cats look after themselves when the view changes: what is on the screen
+// is all in these few attributes.
+const layoutNow = () => JSON.stringify([
+  ...["rail-open", "photo-bar-open", "panel-open", "night"].map((c) => stage.classList.contains(c)),
+  ...["view", "look", "clock", "clockSize", "clockStyle"].map((k) => stage.dataset[k]),
+  overlay.dataset.caption, overlay.dataset.weather, menu.isOpen, radar.isOpen,
+]);
+let layoutWas = "";
+const layoutWatch = new MutationObserver(() => {
+  const now = layoutNow();
+  if (now === layoutWas) return;
+  layoutWas = now;
+  void tvCats.viewChanged();
+});
+for (const e of [stage, overlay, $("#menu"), $("#radar")]) layoutWatch.observe(e, { attributes: true, attributeFilter: ["class", "data-view", "data-look", "data-clock", "data-clock-size", "data-clock-style", "data-caption", "data-weather"] });
 const hearthPage: HearthPage = new HearthPage(
   $("#hearth"),
   () => syncPanels(),
